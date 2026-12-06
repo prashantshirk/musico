@@ -1,1 +1,17 @@
-﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><image href="/icons/icon-512.png" width="100" height="100"/></svg>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <rect width="512" height="512" rx="112" fill="#000000"/>
+  <defs>
+    <linearGradient id="museGrad" x1="88" y1="140" x2="424" y2="372" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FF9A52"/>
+      <stop offset="50%" stop-color="#FF6422"/>
+      <stop offset="100%" stop-color="#D9480F"/>
+    </linearGradient>
+    <linearGradient id="museInner" x1="120" y1="340" x2="392" y2="172" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CC440E"/>
+      <stop offset="55%" stop-color="#FF6B2B"/>
+      <stop offset="100%" stop-color="#FFB066"/>
+    </linearGradient>
+  </defs>
+  <path d="M148 336C100 336 74 294 74 256C74 218 100 176 148 176C202 176 234 226 256 256C278 286 310 336 364 336C412 336 438 294 438 256C438 218 412 176 364 176C310 176 278 226 256 256C234 286 202 336 148 336Z" stroke="url(#museGrad)" stroke-width="46" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M256 256C278 226 310 176 364 176C412 176 438 218 438 256" stroke="url(#museInner)" stroke-width="46" stroke-linecap="round" opacity="0.88"/>
+</svg>

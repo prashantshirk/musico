@@ -248,7 +248,7 @@ export default function Home() {
             </section>
           )}
 
-          {loadExtraSections && loadingStarred && !starred?.song?.length && (
+          {loadExtraSections && loadingStarred && !starred && (
             <section>
               <SectionTitle>Starred Songs</SectionTitle>
               <div className="space-y-2 px-4">
@@ -281,7 +281,7 @@ export default function Home() {
             </section>
           )}
 
-          {loadExtraSections && loadingRandom && !randomSongs?.length && (
+          {loadExtraSections && loadingRandom && !randomSongs && (
             <section>
               <SectionTitle>Random Mix</SectionTitle>
               <div className="space-y-2 px-4">

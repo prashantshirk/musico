@@ -14,10 +14,23 @@ export async function setRating(id: string, rating: number) {
   await subsonicGet('setRating.view', { id, rating });
 }
 
-export async function scrobble(songId: string) {
+export async function scrobble(songId: string, submission = true) {
   await subsonicGet('scrobble.view', {
     id: songId,
-    submission: true,
+    submission,
     time: Date.now(),
+  });
+}
+
+export async function syncPlayQueuePosition(
+  queueIds: string[],
+  currentId: string,
+  positionMs: number
+) {
+  if (!queueIds.length || !currentId) return;
+  await subsonicGet('savePlayQueue.view', {
+    id: queueIds,
+    current: currentId,
+    position: Math.max(0, Math.floor(positionMs)),
   });
 }

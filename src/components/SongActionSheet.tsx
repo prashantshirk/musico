@@ -336,7 +336,7 @@ export function SongActionSheet() {
 
           {view === 'playlists' && (
             <div className="flex flex-col pb-2">
-              {loadingPlaylists && !playlists?.length &&
+              {loadingPlaylists && !playlists &&
                 [0, 1, 2, 3].map(i => <Skeleton key={i} className="mx-1 mb-2 h-14 rounded-xl" />)}
 
               {playlists?.map((playlist: any) => (

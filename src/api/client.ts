@@ -6,9 +6,18 @@ import { getApiCache, setApiCache } from '../utils/storage';
 const BASE = '/api/navidrome';
 
 // Endpoints that should never be cached (real-time or large binary)
-const NO_CACHE_ENDPOINTS = new Set(['stream.view', 'scrobble.view', 'star.view', 'unstar.view']);
+const NO_CACHE_ENDPOINTS = new Set([
+  'stream.view',
+  'scrobble.view',
+  'savePlayQueue.view',
+  'star.view',
+  'unstar.view',
+]);
 
-export async function subsonicGet<T>(endpoint: string, params: Record<string, string | number | boolean> = {}): Promise<T> {
+export async function subsonicGet<T>(
+  endpoint: string,
+  params: Record<string, string | number | boolean | string[]> = {}
+): Promise<T> {
   const { username, password } = useAuthStore.getState();
   if (!username || !password) throw new Error('Not authenticated');
 

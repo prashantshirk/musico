@@ -77,6 +77,17 @@ export function clearAuthCache() {
   try { sessionStorage.removeItem(AUTH_STORAGE_KEY); } catch { /* ignore */ }
 }
 
-export function buildParams(auth: SubsonicAuth, extra: Record<string, string | number | boolean> = {}): URLSearchParams {
-  return new URLSearchParams({ ...auth, ...Object.fromEntries(Object.entries(extra).map(([k, v]) => [k, String(v)])) });
+export function buildParams(
+  auth: SubsonicAuth,
+  extra: Record<string, string | number | boolean | string[]> = {}
+): URLSearchParams {
+  const params = new URLSearchParams({ ...auth });
+  for (const [k, v] of Object.entries(extra)) {
+    if (Array.isArray(v)) {
+      v.forEach(item => params.append(k, String(item)));
+    } else {
+      params.set(k, String(v));
+    }
+  }
+  return params;
 }

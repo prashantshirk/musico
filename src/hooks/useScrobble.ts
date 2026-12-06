@@ -29,7 +29,7 @@ export function useScrobble() {
         if (id) {
           timer.current = setTimeout(() => {
             if (!scrobbled.current && trackedId === id) {
-              scrobble(id).catch(console.error);
+              scrobble(id, true).catch(console.error);
               scrobbled.current = true;
             }
           }, 30000);
@@ -39,7 +39,7 @@ export function useScrobble() {
       if (!id || scrobbled.current || state.duration <= 0) return;
 
       if (state.progress >= Math.min(state.duration * 0.5, 30)) {
-        scrobble(id).catch(console.error);
+        scrobble(id, true).catch(console.error);
         scrobbled.current = true;
         if (timer.current) { clearTimeout(timer.current); timer.current = null; }
       }

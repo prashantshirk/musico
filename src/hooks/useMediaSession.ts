@@ -21,7 +21,45 @@ export function useMediaSession() {
   const artist = usePlayerStore(state => state.currentSong?.artist);
   const album = usePlayerStore(state => state.currentSong?.album);
   const albumId = usePlayerStore(state => state.currentSong?.albumId);
+  const isPlaying = usePlayerStore(state => state.isPlaying);
+  const duration = usePlayerStore(state => state.duration);
   const { togglePlay, next, previous, seek } = usePlayer();
+
+  useEffect(() => {
+    const mediaControls = (window as any).Capacitor?.Plugins?.MediaControls;
+    if (!mediaControls || !songId) return;
+
+    const artId = albumId || songId;
+    const coverUrl = new URL(coverArtUrl(artId, 512), window.location.origin).href;
+    const state = usePlayerStore.getState();
+
+    mediaControls.updateState({
+      title: title || '',
+      artist: artist || '',
+      album: album || '',
+      coverUrl,
+      isPlaying,
+      durationMs: Number.isFinite(duration) && duration > 0 ? duration * 1000 : 0,
+      positionMs: Number.isFinite(state.progress) && state.progress > 0 ? state.progress * 1000 : 0,
+    }).catch(() => {});
+  }, [songId, title, artist, album, albumId, isPlaying, duration]);
+
+  useEffect(() => {
+    const onNativeAction = (e: Event) => {
+      const detail = (e as CustomEvent<{ action?: string; positionSec?: number }>).detail;
+      if (!detail?.action) return;
+      const state = usePlayerStore.getState();
+      if (detail.action === 'play' && !state.isPlaying) togglePlay();
+      else if (detail.action === 'pause' && state.isPlaying) togglePlay();
+      else if (detail.action === 'next') next();
+      else if (detail.action === 'previous') previous();
+      else if (detail.action === 'seek' && typeof detail.positionSec === 'number') {
+        seek(detail.positionSec);
+      }
+    };
+    window.addEventListener('musico-media-action', onNativeAction);
+    return () => window.removeEventListener('musico-media-action', onNativeAction);
+  }, [togglePlay, next, previous, seek]);
 
   useEffect(() => {
     if (!('mediaSession' in navigator) || !songId) return;

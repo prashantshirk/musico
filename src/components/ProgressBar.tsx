@@ -30,15 +30,17 @@ export function ProgressBar({ onSeek, accent }: ProgressBarProps) {
   const [dragSeconds, setDragSeconds] = useState<number | null>(null);
   const isDragging = dragSeconds !== null;
 
-  const seekable = duration > 0;
-  const shown = Math.min(dragSeconds ?? progress, duration);
-  const remaining = Math.max(0, duration - shown);
+  const safeDuration = Number.isFinite(duration) && duration > 0 ? duration : 0;
+  const safeProgress = Number.isFinite(progress) && progress >= 0 ? progress : 0;
+  const seekable = safeDuration > 0;
+  const shown = seekable ? Math.min(dragSeconds ?? safeProgress, safeDuration) : safeProgress;
+  const remaining = seekable ? Math.max(0, safeDuration - shown) : 0;
 
   return (
     <div>
       <SliderPrimitive.Root
         value={[shown]}
-        max={seekable ? duration : 1}
+        max={seekable ? safeDuration : 1}
         step={1}
         disabled={!seekable}
         aria-label="Seek"

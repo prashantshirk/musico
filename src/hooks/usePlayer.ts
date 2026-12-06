@@ -3,7 +3,8 @@ import { Howl, Howler } from 'howler';
 import { usePlayerStore } from '../store/playerStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { streamUrl } from '../api/client';
-import { scrobble } from '../api/scrobble';
+import { scrobble, reportPlaybackState } from '../api/scrobble';
+import { syncPlayQueuePosition } from '../api/annotation';
 import { toast } from './use-toast';
 import type { Song } from '../types';
 
@@ -18,6 +19,27 @@ let lastSeenPosition = -1;
 let stalledTicks = 0;
 let stallRecoveries = 0;
 let retriedSongId: string | null = null;
+let playCountForTrack = 0;
+let lastNowPlayingKey: string | null = null;
+let lastSyncedPlayKey: string | null = null;
+let seekSyncTimer: ReturnType<typeof setTimeout> | null = null;
+
+function syncCurrentQueuePosition(positionMs: number) {
+  const { queue, currentSong } = getStore();
+  if (!currentSong || queue.length === 0) return;
+  syncPlayQueuePosition(queue.map(s => s.id), currentSong.id, positionMs).catch(() => {});
+}
+
+function reportTrackPlay(song: Song, playKey: string, initialPositionMs = 0) {
+  if (lastNowPlayingKey !== playKey) {
+    lastNowPlayingKey = playKey;
+    scrobble(song.id, false);
+  }
+  if (lastSyncedPlayKey !== playKey) {
+    lastSyncedPlayKey = playKey;
+    syncCurrentQueuePosition(initialPositionMs);
+  }
+}
 
 /* Progress is polled on an interval rather than driven by requestAnimationFrame.
  * rAF is suspended entirely once the tab is hidden or the phone screen locks, so
@@ -151,7 +173,7 @@ function schedulePreload(activeSongId: string) {
     format: ['mp3'],
     html5: true,
     volume: 0,
-    preload: dataSaver ? 'metadata' : 'auto',
+    preload: dataSaver ? 'metadata' : true,
   });
 }
 
@@ -164,6 +186,7 @@ export function ensureNextPreloaded() {
  * duration and no error handling — which looked exactly like "music just stops". */
 function adoptPreloaded(promoted: Howl, song: Song) {
   const previousHowl = currentHowl;
+  const playKey = `${song.id}:${++playCountForTrack}`;
   currentHowl = promoted;
   currentHowlSongId = song.id;
   promoted.volume(activeVolume());
@@ -171,18 +194,25 @@ function adoptPreloaded(promoted: Howl, song: Song) {
   // If it finished loading before promotion the 'load' event has already fired,
   // so read the duration directly instead of waiting for an event that won't come.
   if (promoted.state() === 'loaded') {
-    getStore().setDuration(promoted.duration());
+    const d = promoted.duration();
+    getStore().setDuration(Number.isFinite(d) && d > 0 ? d : (song.duration || 0));
     getStore().setLoading(false);
   } else {
+    getStore().setDuration(song.duration || 0);
     getStore().setLoading(true);
     promoted.once('load', () => {
-      getStore().setDuration(promoted.duration());
+      const d = promoted.duration();
+      getStore().setDuration(Number.isFinite(d) && d > 0 ? d : (song.duration || 0));
       getStore().setLoading(false);
     });
   }
 
   promoted.on('play', () => {
     retriedSongId = null;
+    const rawSeek = promoted.seek();
+    const seekPos = typeof rawSeek === 'number' && !Number.isNaN(rawSeek) ? rawSeek : 0;
+    reportTrackPlay(song, playKey, seekPos * 1000);
+    reportPlaybackState(song, seekPos, true);
     getStore().setPlaying(true);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
     schedulePreload(song.id);
@@ -191,6 +221,10 @@ function adoptPreloaded(promoted: Howl, song: Song) {
   promoted.on('pause', () => {
     getStore().setPlaying(false);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+    const pos = promoted.seek();
+    const posSec = typeof pos === 'number' && !Number.isNaN(pos) ? pos : getStore().progress;
+    syncCurrentQueuePosition(posSec * 1000);
+    reportPlaybackState(song, posSec, false);
   });
   promoted.on('end', () => {
     handleSongEnd(promoted, song);
@@ -246,7 +280,6 @@ function handleSongEnd(endedHowl: Howl, endedSong: Song) {
   if (currentHowl !== endedHowl || currentHowlSongId !== endedSong.id) return;
 
   const { repeat, queue, queueIndex } = getStore();
-  scrobble(endedSong.id, true); // Scrobble on finish
 
   const { sleepOnTrackEnd, clearSleepTimer } = useSettingsStore.getState();
   if (sleepOnTrackEnd) {
@@ -255,13 +288,17 @@ function handleSongEnd(endedHowl: Howl, endedSong: Song) {
     getStore().setPlaying(false);
     getStore().setProgress(0);
     getStore().setLoading(false);
+    reportPlaybackState(endedSong, 0, false);
     toast({ title: 'Sleep timer ended', description: 'Playback paused after track.' });
     return;
   }
 
   if (repeat === 'one') {
+    const playKey = `${endedSong.id}:${++playCountForTrack}`;
     currentHowl?.seek(0);
     currentHowl?.play();
+    reportTrackPlay(endedSong, playKey, 0);
+    reportPlaybackState(endedSong, 0, true);
     return;
   }
 
@@ -296,6 +333,7 @@ function handleSongEnd(endedHowl: Howl, endedSong: Song) {
     getStore().setPlaying(false);
     getStore().setProgress(0);
     getStore().setLoading(false);
+    reportPlaybackState(endedSong, 0, false);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none';
   }
 }
@@ -368,6 +406,10 @@ function _playSong(
   initialSeek?: number
 ) {
   stopProgressTick();
+  const isSameTrackRecovery = initialSeek !== undefined && lastNowPlayingKey?.startsWith(`${song.id}:`);
+  const playKey = isSameTrackRecovery && lastNowPlayingKey
+    ? lastNowPlayingKey
+    : `${song.id}:${++playCountForTrack}`;
   const previousHowl = currentHowl;
   if (preloaderHowl) { cleanupHowl(preloaderHowl); preloaderHowl = null; preloadedSongId = null; }
   currentHowl = null;
@@ -380,9 +422,8 @@ function _playSong(
       getStore().playSong(song);
     }
   }
+  getStore().setDuration(song.duration || 0);
   getStore().setLoading(true);
-
-  scrobble(song.id, false); // Now playing status
   useSettingsStore.getState().recordRecentTrack(song);
 
   const howl = new Howl({
@@ -394,11 +435,18 @@ function _playSong(
     preload: 'metadata',
     volume: activeVolume(),
     onload: () => {
-      getStore().setDuration(howl.duration());
+      const d = howl.duration();
+      getStore().setDuration(Number.isFinite(d) && d > 0 ? d : (song.duration || 0));
       getStore().setLoading(false);
     },
     onplay: () => {
       retriedSongId = null;
+      const rawSeek = howl.seek();
+      const seekPos = typeof rawSeek === 'number' && !Number.isNaN(rawSeek)
+        ? rawSeek
+        : (initialSeek ?? 0);
+      reportTrackPlay(song, playKey, seekPos * 1000);
+      reportPlaybackState(song, seekPos, true);
       getStore().setPlaying(true);
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing';
       schedulePreload(song.id);
@@ -407,6 +455,10 @@ function _playSong(
     onpause: () => {
       getStore().setPlaying(false);
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+      const pos = howl.seek();
+      const posSec = typeof pos === 'number' && !Number.isNaN(pos) ? pos : getStore().progress;
+      syncCurrentQueuePosition(posSec * 1000);
+      reportPlaybackState(song, posSec, false);
     },
     onend: () => {
       // Keep the OS media session alive across the handoff. Marking it `none`
@@ -497,6 +549,12 @@ export function usePlayer() {
     lastSeenPosition = -1;
     stalledTicks = 0;
     if (currentHowlSongId) schedulePreload(currentHowlSongId);
+    if (seekSyncTimer) clearTimeout(seekSyncTimer);
+    seekSyncTimer = setTimeout(() => {
+      const { currentSong, isPlaying } = getStore();
+      if (currentSong) reportPlaybackState(currentSong, seconds, isPlaying);
+      syncCurrentQueuePosition(seconds * 1000);
+    }, 300);
   }, []);
 
   const setVolume = useCallback((vol: number) => {

@@ -113,7 +113,7 @@ export const usePlayerStore = create<PlayerState>()(
       playAlbum: (songs, startIndex = 0) => {
         const song = songs[startIndex];
         if (song) {
-          get().playSong(song, songs, true);
+          get().playSong(song, songs, false);
         }
       },
 

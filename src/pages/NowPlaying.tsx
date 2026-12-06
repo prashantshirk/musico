@@ -182,16 +182,7 @@ export default function NowPlaying() {
           <ChevronDown size={24} aria-hidden="true" />
         </button>
 
-        <div className="flex min-w-0 flex-col items-center">
-          {isAiRadioSession && (
-            <span
-              className="rounded-full px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em]"
-              style={{ color: accent, backgroundColor: withAlpha(accent, 0.14) }}
-            >
-              AI Radio
-            </span>
-          )}
-        </div>
+        <div className="flex min-w-0 flex-col items-center" />
 
         <button
           type="button"
