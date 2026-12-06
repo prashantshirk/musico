@@ -1,14 +1,9 @@
+import { subsonicGet } from '../api/client';
 import { usePlayerStore } from '../store/playerStore';
 import type { Song } from '../types';
 
-// Use the same-origin proxy by default so browsers can reach the remote endpoint
-// without CORS or mixed-content failures.
-const SIMILAR_SONGS_ENDPOINT =
-  (import.meta.env.VITE_SIMILAR_SONGS_ENDPOINT as string | undefined) ||
-  '/api/ai-recommendations/rest/getSimilarSongs.view?u=admin&t=x&s=x&v=1.16.1&c=test&f=json';
-
 const RECOMMENDATION_BATCH_SIZE = 10;
-const REFILL_RETRY_ATTEMPTS = 5;
+const RECOMMENDATION_FETCH_COUNT = 30;
 const RECENT_HISTORY_LIMIT = 50;
 
 class LruCache<K, V> {
@@ -69,23 +64,13 @@ class RecommendationServiceClass {
     this.activeRequestPromise = null;
   }
 
-  private async fetchFromExternalServer(songId: string, sessionId: string): Promise<Song[]> {
-    const url = new URL(SIMILAR_SONGS_ENDPOINT, window.location.origin);
-    url.searchParams.set('id', songId);
-    url.searchParams.set('count', String(RECOMMENDATION_BATCH_SIZE));
-
-    const res = await fetch(url.toString());
-    if (!res.ok) throw new Error(`HTTP error! status: ${res.status}`);
+  private async fetchFromExternalServer(songId: string, sessionId: string, count = RECOMMENDATION_FETCH_COUNT): Promise<Song[]> {
+    const response = await subsonicGet<any>('getSimilarSongs.view', { id: songId, count });
 
     const state = usePlayerStore.getState();
     if (!state.isAiRadioSession || state.aiRadioSessionId !== sessionId) {
       throw new Error('Session changed during fetch');
     }
-
-    const data = await res.json();
-    const response = data['subsonic-response'];
-    if (!response) throw new Error('Unexpected response from server');
-    if (response.status !== 'ok') throw new Error(response.error?.message || 'API error');
 
     const songs = response.similarSongs?.song || response.similarSongs2?.song || [];
     return Array.isArray(songs) ? songs : [songs];
@@ -130,23 +115,10 @@ class RecommendationServiceClass {
     };
 
     // Prefer prefetched/cached results first to keep queue refill responsive.
+    // Requesting RECOMMENDATION_FETCH_COUNT (30) in one call avoids redundant
+    // retries against the deterministic recommender endpoint.
     const initial = await this.getOrFetchImmediate(songId, sessionId);
     pushFrom(initial);
-
-    for (let attempt = 0; attempt < REFILL_RETRY_ATTEMPTS && collected.length < desiredCount; attempt++) {
-      const state = usePlayerStore.getState();
-      if (!state.isAiRadioSession || state.aiRadioSessionId !== sessionId) break;
-
-      try {
-        const fresh = await this.fetchFromExternalServer(songId, sessionId);
-        if (fresh.length > 0) {
-          this.cache.set(songId, fresh);
-        }
-        pushFrom(fresh);
-      } catch (error) {
-        console.error('[AI Radio] Retry fetch failed:', error);
-      }
-    }
 
     return collected.slice(0, desiredCount);
   }

@@ -27,13 +27,13 @@ export default async function handler(req: any, res: any) {
     });
 
     res.status(upstreamRes.status);
-    const contentType = upstreamRes.headers.get("content-type");
-    if (contentType) {
-      res.setHeader("content-type", contentType);
+    for (const header of ["content-type", "content-length", "accept-ranges", "content-range"]) {
+      const value = upstreamRes.headers.get(header);
+      if (value) res.setHeader(header, value);
     }
 
-    const text = await upstreamRes.text();
-    res.send(text);
+    const buffer = Buffer.from(await upstreamRes.arrayBuffer());
+    res.send(buffer);
   } catch (error: any) {
     res.status(502).json({
       error: "Bad Gateway",

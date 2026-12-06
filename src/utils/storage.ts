@@ -186,3 +186,44 @@ export async function clearApiCache(): Promise<void> {
   }
 }
 
+export async function clearOfflineSongs(): Promise<void> {
+  try {
+    const db = await getDb();
+    await db.clear(SONG_STORE);
+  } catch (e) {
+    console.warn('IDB offline-songs clear failed', e);
+  }
+}
+
+export async function getCacheStats(): Promise<{
+  apiEntries: number;
+  offlineSongs: number;
+  usageBytes: number | null;
+  quotaBytes: number | null;
+}> {
+  let apiEntries = 0;
+  let offlineSongs = 0;
+  let usageBytes: number | null = null;
+  let quotaBytes: number | null = null;
+
+  try {
+    const db = await getDb();
+    apiEntries = await db.count(API_STORE);
+    offlineSongs = await db.count(SONG_STORE);
+  } catch {
+    // ignore IDB count errors
+  }
+
+  if ('storage' in navigator && 'estimate' in navigator.storage) {
+    try {
+      const est = await navigator.storage.estimate();
+      usageBytes = est.usage ?? null;
+      quotaBytes = est.quota ?? null;
+    } catch {
+      // ignore estimate errors
+    }
+  }
+
+  return { apiEntries, offlineSongs, usageBytes, quotaBytes };
+}
+

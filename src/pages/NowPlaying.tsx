@@ -185,17 +185,12 @@ export default function NowPlaying() {
         <div className="flex min-w-0 flex-col items-center">
           {isAiRadioSession && (
             <span
-              className="mb-1 rounded-full px-2 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em]"
+              className="rounded-full px-2.5 py-0.5 font-mono text-[9px] font-bold uppercase tracking-[0.18em]"
               style={{ color: accent, backgroundColor: withAlpha(accent, 0.14) }}
             >
               AI Radio
             </span>
           )}
-          {/* Was text-white/40 — about 3.7:1 on this surface, under the 4.5:1
-              floor for normal text. The muted token measures 7.4:1. */}
-          <span className="max-w-[58vw] truncate font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted-foreground">
-            {currentSong.album}
-          </span>
         </div>
 
         <button
@@ -233,12 +228,12 @@ export default function NowPlaying() {
         </div>
       </div>
 
-      <div className="shrink-0 px-6">
+      <div className="mx-auto w-full max-w-lg shrink-0 px-6">
         {/* Title block. The album is already in the header, so the second line
             carries the artist alone rather than repeating it. */}
         <div className="mb-4 flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <h1 className="truncate font-syne text-[26px] font-bold leading-tight tracking-[-0.01em] text-foreground">
+            <h1 className="truncate font-display text-[28px] font-medium leading-tight tracking-[-0.02em] text-foreground">
               {currentSong.title}
             </h1>
             <p className="mt-0.5 truncate text-[15px] text-muted-foreground">{currentSong.artist}</p>
@@ -342,19 +337,7 @@ export default function NowPlaying() {
           </button>
         </div>
 
-        {/* The plate: what this file actually is, in the same monospace as the
-            timecodes. Only the fields the track already carries. */}
-        {specs.length > 0 && (
-          <div className="mt-4 flex items-center gap-3">
-            <span aria-hidden className="h-px flex-1 bg-border" />
-            <span className="truncate font-mono text-[9.5px] uppercase tracking-[0.16em] text-muted-foreground">
-              {specs.slice(0, 3).join('  ·  ')}
-            </span>
-            <span aria-hidden className="h-px flex-1 bg-border" />
-          </div>
-        )}
-
-        <div className="pb-safe-6 flex items-center justify-between pt-2">
+        <div className="pb-safe-6 flex items-center justify-between pt-5">
           <div data-no-swipe>
             <VolumeSlider volume={isMuted ? 0 : volume} onVolumeChange={setVolume} />
           </div>

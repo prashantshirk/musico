@@ -1,9 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { usePlayerStore } from '../store/playerStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { RecommendationService } from '../services/RecommendationService';
+import { ensureNextPreloaded } from './usePlayer';
 
 export function useAutoQueue() {
   const { queue, queueIndex, currentSong, isAiRadioSession, aiRadioSessionId } = usePlayerStore();
+  const aiRadioEnabled = useSettingsStore(state => state.aiRadioEnabled);
   const isFetchingRef = useRef(false);
   const lastSessionIdRef = useRef<string | null>(null);
 
@@ -28,8 +31,8 @@ export function useAutoQueue() {
   }, [isAiRadioSession, aiRadioSessionId]);
 
   useEffect(() => {
-    // AI Radio queues refill themselves. Normal queues never do.
-    if (!isAiRadioSession || !aiRadioSessionId || queue.length === 0) return;
+    // AI Radio queues refill themselves when enabled in Settings.
+    if (!aiRadioEnabled || !isAiRadioSession || !aiRadioSessionId || queue.length === 0) return;
 
     const songsRemaining = queue.length - queueIndex - 1;
     const seedSongId = queue[queue.length - 1]?.id;
@@ -62,13 +65,16 @@ export function useAutoQueue() {
 
           if (songs.length > 0) {
             state.appendToQueue(songs);
+            ensureNextPreloaded();
           }
         } catch (error) {
           console.error('[AI Radio] Failed to refill queue:', error);
         } finally {
-          isFetchingRef.current = false;
+          if (lastSessionIdRef.current === capturedSessionId) {
+            isFetchingRef.current = false;
+          }
         }
       })();
     }
-  }, [queueIndex, currentSong?.id, queue.length, isAiRadioSession, aiRadioSessionId]);
+  }, [queueIndex, currentSong?.id, queue.length, isAiRadioSession, aiRadioSessionId, aiRadioEnabled]);
 }

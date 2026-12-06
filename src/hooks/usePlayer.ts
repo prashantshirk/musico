@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { Howl, Howler } from 'howler';
 import { usePlayerStore } from '../store/playerStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { streamUrl } from '../api/client';
 import { scrobble } from '../api/scrobble';
 import { toast } from './use-toast';
@@ -122,6 +123,14 @@ function startProgressTick(howl: Howl) {
 
     getStore().setProgress(seek);
     saveCheckpoint(seek);
+
+    const { sleepTimerEndAt, clearSleepTimer } = useSettingsStore.getState();
+    if (sleepTimerEndAt && Date.now() >= sleepTimerEndAt) {
+      clearSleepTimer();
+      howl.pause();
+      getStore().setPlaying(false);
+      toast({ title: 'Sleep timer ended', description: 'Playback paused.' });
+    }
   }, PROGRESS_INTERVAL_MS);
 }
 
@@ -134,6 +143,7 @@ function schedulePreload(activeSongId: string) {
   const nextSong = ni < queue.length ? queue[ni] : undefined;
   if (!nextSong || preloadedSongId === nextSong.id) return;
 
+  const { dataSaver } = useSettingsStore.getState();
   if (preloaderHowl) cleanupHowl(preloaderHowl);
   preloadedSongId = nextSong.id;
   preloaderHowl = new Howl({
@@ -141,18 +151,19 @@ function schedulePreload(activeSongId: string) {
     format: ['mp3'],
     html5: true,
     volume: 0,
-    // Create the next native media element while the page is foregrounded, but
-    // fetch only metadata. This lets lock-screen playback hand off without
-    // downloading the complete track or needing a background timer to run.
-    preload: 'metadata',
+    preload: dataSaver ? 'metadata' : 'auto',
   });
+}
+
+export function ensureNextPreloaded() {
+  if (currentHowlSongId) schedulePreload(currentHowlSongId);
 }
 
 /* The preloaded Howl becomes the live one. It needs the same event wiring as a
  * freshly built Howl, otherwise a promoted track plays with no progress tick, no
  * duration and no error handling — which looked exactly like "music just stops". */
 function adoptPreloaded(promoted: Howl, song: Song) {
-  if (currentHowl) { cleanupHowl(currentHowl); currentHowl = null; }
+  const previousHowl = currentHowl;
   currentHowl = promoted;
   currentHowlSongId = song.id;
   promoted.volume(activeVolume());
@@ -188,13 +199,16 @@ function adoptPreloaded(promoted: Howl, song: Song) {
   promoted.on('playerror', () => {
     getStore().setPlaying(false);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-    Howler.ctx?.resume().catch(() => {});
+    Howler.ctx?.resume().catch(() => { });
     promoted.once('unlock', () => {
       if (currentHowl === promoted && getStore().currentSong?.id === song.id) promoted.play();
     });
   });
 
   promoted.play();
+  if (previousHowl && previousHowl !== promoted) {
+    setTimeout(() => cleanupHowl(previousHowl), 150);
+  }
 }
 
 /* One silent retry, then tell the user. Most mobile failures are a transient
@@ -233,6 +247,17 @@ function handleSongEnd(endedHowl: Howl, endedSong: Song) {
 
   const { repeat, queue, queueIndex } = getStore();
   scrobble(endedSong.id, true); // Scrobble on finish
+
+  const { sleepOnTrackEnd, clearSleepTimer } = useSettingsStore.getState();
+  if (sleepOnTrackEnd) {
+    clearSleepTimer();
+    stopProgressTick();
+    getStore().setPlaying(false);
+    getStore().setProgress(0);
+    getStore().setLoading(false);
+    toast({ title: 'Sleep timer ended', description: 'Playback paused after track.' });
+    return;
+  }
 
   if (repeat === 'one') {
     currentHowl?.seek(0);
@@ -343,8 +368,10 @@ function _playSong(
   initialSeek?: number
 ) {
   stopProgressTick();
+  const previousHowl = currentHowl;
   if (preloaderHowl) { cleanupHowl(preloaderHowl); preloaderHowl = null; preloadedSongId = null; }
-  if (currentHowl) { cleanupHowl(currentHowl); currentHowl = null; currentHowlSongId = null; }
+  currentHowl = null;
+  currentHowlSongId = null;
 
   if (!skipStoreUpdate) {
     if (queue !== undefined) {
@@ -356,6 +383,7 @@ function _playSong(
   getStore().setLoading(true);
 
   scrobble(song.id, false); // Now playing status
+  useSettingsStore.getState().recordRecentTrack(song);
 
   const howl = new Howl({
     src: [streamUrl(song.id)],
@@ -392,7 +420,7 @@ function _playSong(
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
       // Almost always a suspended AudioContext after backgrounding. Wait for a
       // real unlock instead of retrying in a tight loop.
-      Howler.ctx?.resume().catch(() => {});
+      Howler.ctx?.resume().catch(() => { });
       howl.once('unlock', () => {
         if (currentHowl === howl && getStore().currentSong?.id === song.id) howl.play();
       });
@@ -405,6 +433,9 @@ function _playSong(
     howl.once('load', () => howl.seek(initialSeek));
   }
   howl.play();
+  if (previousHowl && previousHowl !== howl) {
+    setTimeout(() => cleanupHowl(previousHowl), 150);
+  }
 }
 
 /* iOS suspends the AudioContext when the app is backgrounded and does not always
@@ -414,7 +445,7 @@ function _playSong(
 if (typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible') return;
-    if (Howler.ctx?.state === 'suspended') Howler.ctx.resume().catch(() => {});
+    if (Howler.ctx?.state === 'suspended') Howler.ctx.resume().catch(() => { });
 
     const state = getStore();
     if (state.isPlaying && currentHowl && !currentHowl.playing()) {
@@ -429,6 +460,11 @@ export function usePlayer() {
   }, []);
 
   const playIndividualSong = useCallback((song: Song) => {
+    const { aiRadioEnabled } = useSettingsStore.getState();
+    if (!aiRadioEnabled) {
+      _playSong(song, [song], false);
+      return;
+    }
     getStore().startAiRadio(song);
     _playSong(song, undefined, false, true);
   }, []);
@@ -448,7 +484,7 @@ export function usePlayer() {
     if (currentHowl.playing()) {
       currentHowl.pause();
     } else {
-      if (Howler.ctx?.state === 'suspended') Howler.ctx.resume().catch(() => {});
+      if (Howler.ctx?.state === 'suspended') Howler.ctx.resume().catch(() => { });
       currentHowl.play();
     }
   }, []);
@@ -484,7 +520,8 @@ export function usePlayer() {
 
   const playAlbum = useCallback((songs: Song[], startIndex = 0) => {
     const song = songs[startIndex];
-    if (song) _playSong(song, songs, true);
+    const { aiRadioEnabled, albumAutoRadio } = useSettingsStore.getState();
+    if (song) _playSong(song, songs, aiRadioEnabled && albumAutoRadio);
   }, []);
 
   const skipTo = useCallback((index: number) => {

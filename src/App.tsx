@@ -23,6 +23,11 @@ const ArtistDetail  = lazy(() => import('./pages/ArtistDetail'));
 const PlaylistDetail = lazy(() => import('./pages/PlaylistDetail'));
 const NowPlaying  = lazy(() => import('./pages/NowPlaying'));
 const Queue       = lazy(() => import('./pages/Queue'));
+const Settings    = lazy(() => import('./pages/Settings'));
+const Profile     = lazy(() => import('./pages/Profile'));
+const ListeningStats = lazy(() => import('./pages/ListeningStats'));
+const Recents     = lazy(() => import('./pages/Recents'));
+const RecentlyAdded = lazy(() => import('./pages/RecentlyAdded'));
 const NotFound    = lazy(() => import('./pages/not-found'));
 
 const queryClient = new QueryClient({
@@ -120,6 +125,11 @@ function AppShell() {
           <Route path="/playlist/:id"><ProtectedRoute component={PlaylistDetail} /></Route>
           <Route path="/now-playing"><ProtectedRoute component={NowPlaying} /></Route>
           <Route path="/queue"><ProtectedRoute component={Queue} /></Route>
+          <Route path="/settings"><ProtectedRoute component={Settings} /></Route>
+          <Route path="/profile"><ProtectedRoute component={Profile} /></Route>
+          <Route path="/stats"><ProtectedRoute component={ListeningStats} /></Route>
+          <Route path="/recents"><ProtectedRoute component={Recents} /></Route>
+          <Route path="/recently-added"><ProtectedRoute component={RecentlyAdded} /></Route>
           <Route component={NotFound} />
         </Switch>
       </Suspense>

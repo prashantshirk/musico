@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useLocation } from 'wouter';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { usePlayerStore } from '../store/playerStore';
+import { usePlayer } from '../hooks/usePlayer';
 import { useSongMenuStore } from '../store/songMenuStore';
 import { getPlaylists, updatePlaylist } from '../api/playlists';
 import { star, unstar } from '../api/annotation';
@@ -104,14 +105,20 @@ export function SongActionSheet() {
     enabled: open && view === 'playlists',
   });
 
+  const { playSong, playIndividualSong } = usePlayer();
+
   if (!song) return null;
   const close = () => setOpen(false);
   const player = () => usePlayerStore.getState();
 
   const playNow = () => {
-    /* No queue argument: this drops the track in at the cursor and leaves the
-     * rest of the queue standing, rather than replacing what you were playing. */
-    player().playSong(song);
+    /* If there is no existing queue (or only 1 track), start AI Radio so
+     * similar tracks auto-queue. Otherwise drop the track in at the cursor. */
+    if (player().queue.length <= 1) {
+      playIndividualSong(song);
+    } else {
+      playSong(song);
+    }
     close();
   };
 
@@ -130,7 +137,7 @@ export function SongActionSheet() {
   const startAiRadio = () => {
     /* Hands the seed to the recommendation service: the queue starts as this one
      * track and useAutoQueue refills it from getSimilarSongs as it drains. */
-    player().startAiRadio(song);
+    playIndividualSong(song);
     toast({ title: 'AI radio', description: `Building a queue around "${song.title}".` });
     close();
   };

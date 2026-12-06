@@ -1,38 +1,24 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'wouter';
-import { Play, Pause, SkipForward } from 'lucide-react';
+import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 import { usePlayerStore } from '../store/playerStore';
 import { usePlayer } from '../hooks/usePlayer';
 import { useArtworkAccent, PLAYER_ART_SIZE } from '../hooks/useArtworkAccent';
 import { CoverArt } from './CoverArt';
+import { Button } from './ui/button';
 
-/**
- * The mini bar reads as a small piece of hardware: an opaque, slightly
- * extruded capsule rather than another sheet of glass. The nav directly beneath
- * it is already blurred, and two stacked backdrop-filters is the expensive
- * case, so this one is solid — which also stops scrolling artwork from showing
- * through and muddying the text.
- *
- * Surfaces are semantic tokens rather than the hex values this used to hardcode,
- * so the bar follows the theme toggle on the home screen instead of staying dark
- * underneath a light app.
- */
 export function MiniPlayer() {
   const [, setLocation] = useLocation();
-  const { togglePlay, next } = usePlayer();
+  const { togglePlay, next, previous } = usePlayer();
 
-  // Narrow selectors. `currentSong` is referentially stable for the life of a
-  // track, so this only re-renders on a track or play-state change.
   const currentSong = usePlayerStore(state => state.currentSong);
   const isPlaying = usePlayerStore(state => state.isPlaying);
 
   const artId = currentSong?.albumId || currentSong?.id;
   const accent = useArtworkAccent(artId);
 
-  /* Progress is written straight to the node instead of through state: at 4
-   * ticks a second a React render here is pure waste, and scaleX is
-   * compositor-only where animating `width` is not. */
   const traceRef = useRef<HTMLDivElement>(null);
+  const touchStartYRef = useRef<number | null>(null);
   useEffect(() => {
     const apply = (progress: number, duration: number) => {
       const node = traceRef.current;
@@ -58,57 +44,92 @@ export function MiniPlayer() {
         if ((e.target as HTMLElement).closest('button')) return;
         open();
       }}
+      onTouchStart={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return;
+        touchStartYRef.current = e.touches[0]?.clientY ?? null;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartYRef.current === null) return;
+        const endY = e.changedTouches[0]?.clientY ?? touchStartYRef.current;
+        const dy = endY - touchStartYRef.current;
+        touchStartYRef.current = null;
+        if (dy < -32) open();
+      }}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return;
-        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          open();
+        }
       }}
-      className="fixed left-2 right-2 z-40 flex h-14 cursor-pointer select-none items-center overflow-hidden rounded-[14px] bg-card pl-2 pr-1.5 ring-1 ring-border transition-colors active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="fixed left-2.5 right-2.5 z-40 mx-auto flex h-16 max-w-xl cursor-pointer select-none items-center gap-2.5 overflow-hidden rounded-2xl border border-border bg-card/95 pl-2.5 pr-2 backdrop-blur-xl transition-colors active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       style={{
         bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px) + 0.5rem)',
-        /* A plain drop shadow, not the white inset highlight this used to carry —
-           that highlight only made sense against a permanently dark surface. */
-        boxShadow: '0 12px 28px -8px rgba(0, 0, 0, 0.45)',
+        boxShadow: '0 12px 32px -10px rgba(0, 0, 0, 0.45)',
       }}
     >
       <CoverArt
         id={artId || ''}
-        alt={currentSong.album || ''}
+        alt={currentSong.album || currentSong.title}
         size={PLAYER_ART_SIZE}
-        className="h-10 w-10 shrink-0 rounded-lg bg-muted ring-1 ring-border"
+        className="h-11 w-11 shrink-0 rounded-xl bg-muted ring-1 ring-border"
       />
 
-      <div className="ml-3 min-w-0 flex-1">
-        <p className="truncate text-[13.5px] font-medium leading-tight text-foreground">
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium leading-tight text-foreground">
           {currentSong.title}
         </p>
-        <p className="truncate text-[11.5px] leading-tight text-muted-foreground">
+        <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">
           {currentSong.artist}
         </p>
       </div>
 
-      {/* Press feedback is colour, not scale: a transform here nudged the text
-          beside it and made the whole capsule feel loose. */}
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); togglePlay(); }}
-        aria-label={isPlaying ? 'Pause' : 'Play'}
-        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors active:text-foreground/50"
-      >
-        {isPlaying
-          ? <Pause size={20} fill="currentColor" aria-hidden="true" />
-          : <Play size={20} fill="currentColor" aria-hidden="true" />}
-      </button>
-      <button
-        type="button"
-        onClick={(e) => { e.stopPropagation(); next(); }}
-        aria-label="Next track"
-        className="flex h-11 w-10 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors active:text-foreground"
-      >
-        <SkipForward size={20} fill="currentColor" aria-hidden="true" />
-      </button>
+      <div className="flex shrink-0 items-center gap-0.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={(e) => {
+            e.stopPropagation();
+            previous();
+          }}
+          aria-label="Previous track"
+          className="h-10 w-10 rounded-full text-muted-foreground hover:text-foreground"
+        >
+          <SkipBack size={18} fill="currentColor" aria-hidden="true" />
+        </Button>
 
-      {/* The capsule's bottom edge is the progress readout — no separate row of
-          chrome for it. Clipped by the container's radius at both ends. */}
+        <Button
+          type="button"
+          variant="secondary"
+          size="icon"
+          onClick={(e) => {
+            e.stopPropagation();
+            togglePlay();
+          }}
+          aria-label={isPlaying ? 'Pause' : 'Play'}
+          className="h-10 w-10 rounded-full bg-foreground text-background hover:bg-foreground/90"
+        >
+          {isPlaying
+            ? <Pause size={18} fill="currentColor" aria-hidden="true" />
+            : <Play size={18} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
+        </Button>
+
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={(e) => {
+            e.stopPropagation();
+            next();
+          }}
+          aria-label="Next track"
+          className="h-10 w-10 rounded-full text-muted-foreground hover:text-foreground"
+        >
+          <SkipForward size={18} fill="currentColor" aria-hidden="true" />
+        </Button>
+      </div>
+
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-foreground/10">
         <div
           ref={traceRef}

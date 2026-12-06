@@ -1,4 +1,5 @@
 import { useAuthStore } from '../store/authStore';
+import { useSettingsStore } from '../store/settingsStore';
 import { generateAuth, buildParams } from '../utils/auth';
 import { getApiCache, setApiCache } from '../utils/storage';
 
@@ -50,11 +51,28 @@ export async function subsonicGet<T>(endpoint: string, params: Record<string, st
   return response;
 }
 
-export function streamUrl(songId: string, maxBitRate = 320): string {
+export function streamUrl(songId: string, maxBitRate?: number): string {
   const { username, password } = useAuthStore.getState();
   if (!username || !password) return '';
+  const { streamingQuality, dataSaver } = useSettingsStore.getState();
   const auth = generateAuth(username, password);
-  const params = buildParams(auth, { id: songId, maxBitRate, format: 'mp3' });
+
+  if (maxBitRate !== undefined) {
+    const params = buildParams(auth, { id: songId, maxBitRate, format: 'mp3' });
+    return `${BASE}/rest/stream.view?${params}`;
+  }
+
+  if (dataSaver) {
+    const params = buildParams(auth, { id: songId, maxBitRate: 128, format: 'mp3' });
+    return `${BASE}/rest/stream.view?${params}`;
+  }
+
+  if (streamingQuality === 'original') {
+    const params = buildParams(auth, { id: songId, format: 'raw' });
+    return `${BASE}/rest/stream.view?${params}`;
+  }
+
+  const params = buildParams(auth, { id: songId, maxBitRate: Number(streamingQuality), format: 'mp3' });
   return `${BASE}/rest/stream.view?${params}`;
 }
 
@@ -62,7 +80,9 @@ export function coverArtUrl(id: string, size = 300): string {
   if (!id) return '';
   const { username, password } = useAuthStore.getState();
   if (!username || !password) return '';
+  const { dataSaver } = useSettingsStore.getState();
+  const effectiveSize = dataSaver ? Math.min(size, 200) : size;
   const auth = generateAuth(username, password);
-  const params = buildParams(auth, { id, size });
+  const params = buildParams(auth, { id, size: effectiveSize });
   return `${BASE}/rest/getCoverArt.view?${params}`;
 }

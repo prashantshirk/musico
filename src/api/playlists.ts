@@ -24,8 +24,13 @@ export async function createPlaylist(name: string, songIds: string[]) {
   songIds.forEach(id => params.append('songId', id));
   
   const res = await fetch(`${BASE}/rest/createPlaylist.view?${params}`);
+  if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
   const data = await res.json();
-  return data['subsonic-response'].playlist;
+  const response = data['subsonic-response'];
+  if (!response || response.status !== 'ok') {
+    throw new Error(response?.error?.message || 'Could not create playlist');
+  }
+  return response.playlist;
 }
 
 export async function updatePlaylist(
