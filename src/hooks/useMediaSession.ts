@@ -45,8 +45,7 @@ export function useMediaSession() {
   }, [songId, title, artist, album, albumId, isPlaying, duration]);
 
   useEffect(() => {
-    const onNativeAction = (e: Event) => {
-      const detail = (e as CustomEvent<{ action?: string; positionSec?: number }>).detail;
+    const handler = (detail?: { action?: string; positionSec?: number }) => {
       if (!detail?.action) return;
       const state = usePlayerStore.getState();
       if (detail.action === 'play' && !state.isPlaying) togglePlay();
@@ -57,8 +56,13 @@ export function useMediaSession() {
         seek(detail.positionSec);
       }
     };
-    window.addEventListener('musico-media-action', onNativeAction);
-    return () => window.removeEventListener('musico-media-action', onNativeAction);
+
+    (window as any).__musicoMediaAction = handler;
+    return () => {
+      if ((window as any).__musicoMediaAction === handler) {
+        delete (window as any).__musicoMediaAction;
+      }
+    };
   }, [togglePlay, next, previous, seek]);
 
   useEffect(() => {

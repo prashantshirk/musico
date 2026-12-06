@@ -1,6 +1,9 @@
 package me.prashantshirke.musico;
 
 import android.content.Intent;
+import android.os.Handler;
+import android.os.Looper;
+import android.webkit.WebView;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.Plugin;
@@ -11,6 +14,7 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 @CapacitorPlugin(name = "MediaControls")
 public class MediaControlsPlugin extends Plugin {
     private static Bridge staticBridge;
+    private static final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     @Override
     public void load() {
@@ -18,9 +22,16 @@ public class MediaControlsPlugin extends Plugin {
     }
 
     public static void emitAction(String action, long seekMs) {
-        if (staticBridge == null) return;
-        String detail = "{\"action\":\"" + action + "\",\"positionSec\":" + (seekMs / 1000.0) + "}";
-        staticBridge.triggerWindowJSEvent("musico-media-action", detail);
+        final Bridge bridge = staticBridge;
+        if (bridge == null) return;
+        final String js = "window.__musicoMediaAction && window.__musicoMediaAction({\"action\":\""
+                + action + "\",\"positionSec\":" + (seekMs / 1000.0) + "});";
+        mainHandler.post(() -> {
+            WebView webView = bridge.getWebView();
+            if (webView != null) {
+                webView.evaluateJavascript(js, null);
+            }
+        });
     }
 
     @PluginMethod

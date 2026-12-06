@@ -233,8 +233,11 @@ public class MediaPlaybackService extends Service {
     private PendingIntent serviceIntent(String action, int requestCode) {
         Intent intent = new Intent(this, MediaPlaybackService.class);
         intent.setAction(action);
-        return PendingIntent.getService(
-                this, requestCode, intent, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            return PendingIntent.getForegroundService(this, requestCode, intent, flags);
+        }
+        return PendingIntent.getService(this, requestCode, intent, flags);
     }
 
     private void createNotificationChannel() {

@@ -32,6 +32,16 @@ public class MainActivity extends BridgeActivity {
     @Override
     public void onPause() {
         super.onPause();
+        keepWebViewAwakeIfPlaying();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        keepWebViewAwakeIfPlaying();
+    }
+
+    private void keepWebViewAwakeIfPlaying() {
         if (MediaPlaybackService.isServicePlaying() && getBridge() != null && getBridge().getWebView() != null) {
             getBridge().getWebView().onResume();
             getBridge().getWebView().resumeTimers();
