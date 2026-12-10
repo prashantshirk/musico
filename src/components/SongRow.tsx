@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Song } from '../types';
 import { CoverArt } from './CoverArt';
+import { PlayingBars } from './board';
 import { formatTime } from '../utils/time';
 import { Star, MoreVertical } from 'lucide-react';
 import { usePlayerStore } from '../store/playerStore';
@@ -13,12 +14,10 @@ interface SongRowProps {
   index?: number;
   onPlay?: () => void;
   showCover?: boolean;
+  showAlbum?: boolean;
 }
 
-export function SongRow({ song, index, onPlay, showCover = true }: SongRowProps) {
-  // Boolean selectors, not the whole store. A library page renders hundreds of
-  // these; subscribing to the full store re-rendered every row on every
-  // progress tick instead of just the row that actually changed.
+export function SongRow({ song, index, onPlay, showCover = true, showAlbum = false }: SongRowProps) {
   const isCurrent = usePlayerStore(state => state.currentSong?.id === song.id);
   const isPlaying = usePlayerStore(state => state.isPlaying);
   const openSongMenu = useSongMenuStore(state => state.openSongMenu);
@@ -37,29 +36,22 @@ export function SongRow({ song, index, onPlay, showCover = true }: SongRowProps)
 
   return (
     <div
-      /* hover-elevate/active-elevate-2 are this project's own interaction
-         overlays; they tint via ::after, so the press state never moves the row
-         and it reads correctly in both themes. */
-      className="hover-elevate active-elevate-2 group flex cursor-pointer select-none items-center gap-3 rounded-md p-2"
+      className={cn(
+        'hover-elevate active-elevate-2 group flex min-h-14 cursor-pointer select-none items-center gap-3 border-b border-rule/70 px-2 py-1.5',
+        isCurrent && 'bg-signal/[0.07]',
+      )}
       onClick={onPlay}
       role="button"
       tabIndex={0}
+      aria-current={isCurrent ? 'true' : undefined}
       onKeyDown={(e) => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onPlay?.(); }
       }}
     >
-      {index !== undefined && !showCover && (
-        <div className="w-6 text-center text-sm text-muted-foreground">
-          {isCurrent && isPlaying ? (
-            <div className="flex h-4 items-end justify-center gap-0.5" aria-label="Now playing">
-              <div className="w-1 bg-primary animate-[pulse-bars_1s_ease-in-out_infinite]" />
-              <div className="w-1 bg-primary animate-[pulse-bars_1s_ease-in-out_0.2s_infinite]" />
-              <div className="w-1 bg-primary animate-[pulse-bars_1s_ease-in-out_0.4s_infinite]" />
-            </div>
-          ) : (
-            <span className={isCurrent ? 'text-primary' : ''}>{index + 1}</span>
-          )}
-        </div>
+      {index !== undefined && (
+        <span className="flex w-6 shrink-0 justify-center font-mono text-sm tabular-nums text-muted-foreground sm:w-8">
+          {isCurrent ? <PlayingBars active={isPlaying} /> : String(index + 1).padStart(2, '0')}
+        </span>
       )}
 
       {showCover && (
@@ -67,49 +59,45 @@ export function SongRow({ song, index, onPlay, showCover = true }: SongRowProps)
           id={song.albumId || song.id}
           alt={song.album || ''}
           size={80}
-          className="h-12 w-12 shrink-0 rounded bg-muted"
+          className="h-11 w-11 shrink-0 rounded-[3px] bg-muted"
         />
       )}
 
       <div className="min-w-0 flex-1">
-        <p className={cn('truncate text-base font-medium', isCurrent ? 'text-primary' : 'text-foreground')}>
-          {song.title}
-        </p>
-        <p className="truncate text-sm text-muted-foreground">{song.artist}</p>
+        <p className="truncate text-[15px] font-medium leading-snug text-foreground">{song.title}</p>
+        <p className="truncate text-[13px] leading-snug text-muted-foreground">{song.artist}</p>
       </div>
 
-      <div className="flex items-center gap-1">
-        {/* These were `opacity-0 group-hover:opacity-100`. There is no hover on a
-            phone, so they stayed invisible while still absorbing every tap in the
-            right ~80px of the row — which is most of "touch doesn't work". Now
-            they are dim but present, and sized to the 44px minimum target. */}
+      {showAlbum && (
+        <p className="hidden w-[30%] truncate text-[13px] text-muted-foreground md:block">{song.album}</p>
+      )}
+
+      <span className="w-11 shrink-0 text-right font-mono text-[13px] tabular-nums text-muted-foreground sm:w-[4.5rem]">
+        {formatTime(song.duration)}
+      </span>
+
+      <div className="flex shrink-0 items-center">
         <button
           type="button"
           onClick={handleStar}
           aria-label={isStarred ? `Unstar ${song.title}` : `Star ${song.title}`}
           aria-pressed={isStarred}
           className={cn(
-            'flex h-11 w-11 items-center justify-center rounded-full transition-colors',
-            isStarred ? 'text-primary' : 'text-muted-foreground hover:text-foreground active:text-foreground'
+            'hidden h-11 w-11 items-center justify-center rounded-[4px] transition-colors sm:flex',
+            isStarred ? 'text-foreground' : 'text-muted-foreground/70 hover:text-foreground',
           )}
         >
-          <Star size={20} fill={isStarred ? 'currentColor' : 'none'} aria-hidden="true" />
+          <Star size={18} fill={isStarred ? 'currentColor' : 'none'} aria-hidden="true" />
         </button>
-        <span className="min-w-[4ch] text-right font-mono text-sm tabular-nums text-muted-foreground">
-          {formatTime(song.duration)}
-        </span>
         <button
           type="button"
-          /* Also stops the pointer stream, not just the click: this row is a
-             role="button" that starts playback, and on a phone a tap that ends
-             on the glyph would otherwise reach both handlers. */
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => { e.stopPropagation(); openSongMenu(song); }}
           aria-label={`More options for ${song.title}`}
           aria-haspopup="menu"
-          className="flex h-11 w-11 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground active:text-foreground"
+          className="flex h-11 w-11 items-center justify-center rounded-[4px] text-muted-foreground transition-colors hover:text-foreground"
         >
-          <MoreVertical size={20} aria-hidden="true" />
+          <MoreVertical size={18} aria-hidden="true" />
         </button>
       </div>
     </div>

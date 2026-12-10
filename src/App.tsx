@@ -10,6 +10,8 @@ import { useScrobble } from "./hooks/useScrobble";
 import { useMediaSession } from "./hooks/useMediaSession";
 import { MiniPlayer } from "./components/MiniPlayer";
 import { BottomNav } from "./components/BottomNav";
+import { DesktopSidebar } from "./components/DesktopSidebar";
+import { DesktopPlayerBar } from "./components/DesktopPlayerBar";
 import { InstallPrompt } from "./components/InstallPrompt";
 import { SongActionSheet } from "./components/SongActionSheet";
 
@@ -68,6 +70,22 @@ function AppShell() {
   const [hasHydrated, setHasHydrated] = useState(() => useAuthStore.persist.hasHydrated());
 
   useEffect(() => {
+    const w = window as typeof window & { __musicoBack?: () => boolean };
+    w.__musicoBack = () => {
+      if (document.querySelector('[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]')) {
+        document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+        return true;
+      }
+      const path = window.location.pathname;
+      if (path === '/home' || path === '/login' || path === '/') return false;
+      if (window.history.length > 1) window.history.back();
+      else setLocation('/home');
+      return true;
+    };
+    return () => { delete w.__musicoBack; };
+  }, [setLocation]);
+
+  useEffect(() => {
     const unsub = useAuthStore.persist.onFinishHydration(() => setHasHydrated(true));
     setHasHydrated(useAuthStore.persist.hasHydrated());
     return unsub;
@@ -114,6 +132,7 @@ function AppShell() {
 
   return (
     <>
+      <div className={showChrome ? "lg:pl-64 lg:pb-[5.5rem]" : undefined}>
       <Suspense fallback={<div className="min-h-screen bg-background" />}>
         <Switch>
           <Route path="/login" component={Login} />
@@ -133,9 +152,12 @@ function AppShell() {
           <Route component={NotFound} />
         </Switch>
       </Suspense>
+      </div>
 
       {showChrome && currentSong && <MiniPlayer />}
       {showChrome && <BottomNav />}
+      {showChrome && <DesktopSidebar />}
+      {showChrome && <DesktopPlayerBar />}
       {/* Only over the browsing chrome. It was `fixed bottom-24 z-50` on every
           route, so on the full-screen player it sat directly on top of the
           transport controls and swallowed the taps. */}

@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'wouter';
-import { ArrowLeft, Heart, Music2, Play, Plus } from 'lucide-react';
+import { Music2, Play, Plus } from 'lucide-react';
 import { getStarred } from '../api/browsing';
 import { createPlaylist, getPlaylists } from '../api/playlists';
 import { coverArtUrl } from '../api/client';
 import { SongRow } from '../components/SongRow';
+import { BoardColumns, EmptyState, SectionHeading } from '../components/board';
+import { cn } from '../lib/utils';
 import { usePlayer } from '../hooks/usePlayer';
 import { Skeleton } from '../components/ui/skeleton';
 import { Button } from '../components/ui/button';
@@ -54,145 +56,157 @@ export default function Library() {
     }
   };
 
+  const tabs = [
+    { value: 'main' as const, label: 'Playlists', count: playlists?.length },
+    { value: 'liked' as const, label: 'Liked songs', count: loadingStarred ? undefined : likedSongs.length },
+  ];
+
   return (
-    <div className="min-h-screen bg-background pb-36 animate-in fade-in duration-300">
-      <header className="pt-safe sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-3xl items-center justify-between px-4 py-4">
-          <div className="flex items-center gap-2">
-            {view === 'liked' && (
+    <div className="min-h-screen bg-background pb-40 animate-in fade-in duration-300 lg:pb-12">
+      <header className="pt-safe sticky top-0 z-20 border-b border-rule bg-background">
+        <div className="mx-auto w-full max-w-6xl px-4 lg:px-8">
+          <div className="flex items-center justify-between gap-3 py-3">
+            <h1 className="font-display text-[28px] font-semibold uppercase leading-none tracking-[0.02em] text-foreground">
+              Library
+            </h1>
+            {view === 'main' ? (
               <button
                 type="button"
-                onClick={() => setView('main')}
-                aria-label="Back to Your Library"
-                className="-ml-2 flex h-10 w-10 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
+                onClick={() => setCreateOpen(true)}
+                className="hover-elevate active-elevate-2 flex h-11 items-center gap-2 rounded-[4px] border border-rule px-4 font-mono text-[12px] font-medium uppercase tracking-[0.12em] text-foreground"
               >
-                <ArrowLeft size={20} aria-hidden="true" />
+                <Plus size={15} aria-hidden="true" />
+                New playlist
               </button>
+            ) : (
+              likedSongs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => playAlbum(likedSongs, 0)}
+                  className="flex h-11 items-center gap-2 rounded-[6px] bg-signal px-5 font-mono text-[12px] font-semibold uppercase tracking-[0.12em] text-signal-foreground transition-opacity active:opacity-80"
+                >
+                  <Play size={14} fill="currentColor" aria-hidden="true" />
+                  Play all
+                </button>
+              )
             )}
-            <h1 className="font-display text-2xl font-bold tracking-tight text-foreground md:text-3xl">
-              {view === 'liked' ? 'Liked Songs' : 'Your Library'}
-            </h1>
           </div>
-
-          {view === 'main' ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setCreateOpen(true)}
-              className="h-9 rounded-full px-3.5 text-xs font-semibold"
-            >
-              <Plus size={15} className="mr-1" />
-              New playlist
-            </Button>
-          ) : (
-            likedSongs.length > 0 && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => playAlbum(likedSongs, 0)}
-                className="h-9 rounded-full px-4 text-xs font-semibold"
-              >
-                <Play size={14} fill="currentColor" className="mr-1.5" />
-                Play all
-              </Button>
-            )
-          )}
+          <div role="group" aria-label="Library sections" className="flex">
+            {tabs.map(tab => {
+              const active = view === tab.value;
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => setView(tab.value)}
+                  className={cn(
+                    'flex h-11 items-center gap-2 border-b-[3px] px-4 font-mono text-[12px] font-medium uppercase tracking-[0.12em] transition-colors first:pl-0',
+                    active
+                      ? 'border-signal text-foreground'
+                      : 'border-transparent text-muted-foreground hover:text-foreground',
+                  )}
+                >
+                  {tab.label}
+                  {tab.count !== undefined && <span className="tabular-nums">{tab.count}</span>}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
-      <main className="mx-auto max-w-3xl p-4">
+      <main className="mx-auto w-full max-w-6xl px-4 py-6 lg:px-8">
         {view === 'liked' ? (
-          loadingStarred ? (
-            <div className="space-y-2">
-              {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-14 w-full rounded-xl" />
-              ))}
-            </div>
-          ) : likedSongs.length === 0 ? (
-            <div className="rounded-2xl border border-border bg-card p-8 text-center">
-              <Heart size={28} className="mx-auto text-muted-foreground" />
-              <p className="mt-3 font-medium text-foreground">No liked songs yet</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Tap the star on any track to save it here.
-              </p>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-1">
-              {likedSongs.map((song: any, index: number) => (
-                <SongRow
-                  key={song.id}
-                  song={song}
-                  onPlay={() => playAlbum(likedSongs, index)}
-                />
-              ))}
-            </div>
-          )
+          <section>
+            <SectionHeading title="Liked songs" meta={loadingStarred ? undefined : `${likedSongs.length} songs`} />
+            {loadingStarred ? (
+              <div className="mt-3 flex flex-col gap-1">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="h-14 w-full rounded-[4px] bg-muted" />
+                ))}
+              </div>
+            ) : likedSongs.length === 0 ? (
+              <div className="mt-4">
+                <EmptyState title="No liked songs yet" body="Tap the star on any song to save it here." />
+              </div>
+            ) : (
+              <>
+                <div className="mt-3 hidden md:block">
+                  <BoardColumns />
+                </div>
+                <div className="mt-3 flex flex-col md:mt-0">
+                  {likedSongs.map((song: any, index: number) => (
+                    <SongRow
+                      key={song.id}
+                      song={song}
+                      showAlbum
+                      onPlay={() => playAlbum(likedSongs, index)}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
         ) : (
-          <div className="flex flex-col gap-2">
-            <button
-              type="button"
-              onClick={() => setView('liked')}
-              className="hover-elevate active-elevate-2 flex w-full cursor-pointer items-center gap-4 rounded-xl border border-border bg-card p-3 text-left transition-colors"
-            >
-              <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-                <Heart size={24} fill="currentColor" aria-hidden="true" />
-              </div>
-              <div className="min-w-0 flex-1">
-                <p className="truncate font-semibold text-foreground">Liked Songs</p>
-                <p className="text-xs text-muted-foreground">
-                  {loadingStarred ? 'Loading...' : `${likedSongs.length} songs`}
-                </p>
-              </div>
-            </button>
-
+          <section>
+            <SectionHeading title="Playlists" meta={loadingPlaylists ? undefined : `${playlists?.length ?? 0} playlists`} />
             {loadingPlaylists ? (
-              <div className="mt-1 space-y-2">
-                {Array.from({ length: 5 }).map((_, i) => (
-                  <Skeleton key={i} className="h-16 w-full rounded-xl" />
+              <div className="mt-4 grid grid-cols-3 gap-4 md:grid-cols-4 xl:grid-cols-6">
+                {Array.from({ length: 6 }).map((_, i) => (
+                  <Skeleton key={i} className="aspect-square w-full rounded-[4px] bg-muted" />
                 ))}
               </div>
             ) : playlists?.length ? (
-              playlists.map((playlist: any) => (
-                <Link key={playlist.id} href={`/playlist/${playlist.id}`}>
-                  <div className="hover-elevate active-elevate-2 flex cursor-pointer items-center gap-4 rounded-xl p-2.5 transition-colors hover:bg-card/60">
+              <div className="mt-4 grid grid-cols-3 gap-4 md:grid-cols-4 xl:grid-cols-6">
+                {playlists.map((playlist: any) => (
+                  <Link key={playlist.id} href={`/playlist/${playlist.id}`} className="group block min-w-0">
                     {playlist.coverArt ? (
                       <img
-                        src={coverArtUrl(playlist.id, 128)}
+                        src={coverArtUrl(playlist.id, 300)}
                         alt={playlist.name}
                         loading="lazy"
                         decoding="async"
-                        className="h-14 w-14 flex-shrink-0 rounded-lg bg-muted object-cover"
+                        className="hover-elevate active-elevate-2 aspect-square w-full rounded-[4px] bg-muted object-cover"
                       />
                     ) : (
-                      <div className="flex h-14 w-14 flex-shrink-0 items-center justify-center rounded-lg bg-card">
-                        <Music2 size={22} className="text-muted-foreground" />
+                      <div className="hover-elevate active-elevate-2 flex aspect-square w-full items-center justify-center rounded-[4px] bg-muted">
+                        <Music2 size={28} className="text-muted-foreground" aria-hidden="true" />
                       </div>
                     )}
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-foreground">{playlist.name}</p>
-                      <p className="text-xs text-muted-foreground">{playlist.songCount} songs</p>
-                    </div>
-                  </div>
-                </Link>
-              ))
+                    <p className="mt-2 truncate text-sm font-medium text-foreground">{playlist.name}</p>
+                    <p className="truncate font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                      {playlist.songCount} songs
+                    </p>
+                  </Link>
+                ))}
+              </div>
             ) : (
-              <div className="mt-3 flex flex-col items-center gap-3 rounded-2xl border border-border bg-card p-6 text-center">
-                <p className="text-sm text-muted-foreground">No playlists yet</p>
-                <Button size="sm" variant="outline" onClick={() => setCreateOpen(true)}>
-                  <Plus size={14} className="mr-1.5" />
-                  Create your first playlist
-                </Button>
+              <div className="mt-4">
+                <EmptyState
+                  title="No playlists yet"
+                  body="Make one to keep your favourite songs together."
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setCreateOpen(true)}
+                      className="hover-elevate active-elevate-2 flex h-11 items-center gap-2 rounded-[4px] border border-rule px-4 font-mono text-[12px] font-medium uppercase tracking-[0.12em] text-foreground"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      Create your first playlist
+                    </button>
+                  }
+                />
               </div>
             )}
-          </div>
+          </section>
         )}
       </main>
 
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="font-display text-xl font-bold">Create playlist</DialogTitle>
+            <DialogTitle className="font-display text-2xl font-semibold uppercase tracking-[0.02em]">Create playlist</DialogTitle>
             <DialogDescription>Give your new playlist a name.</DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreatePlaylist} className="space-y-4">

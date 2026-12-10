@@ -13,16 +13,6 @@ interface SongInfoModalProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/**
- * A spec sheet, not a list of cards. The previous version gave every row its own
- * icon tile — nine tiles, several of them the same generic glyph — which made the
- * decoration louder than the data. Here the label/value pair does the work, in
- * the same monospace the timecodes use, grouped by what the field describes.
- *
- * Stays mounted and takes `open`: a vaul drawer that is unmounted while it is
- * still closing never restores the body styles it set, which locks out every tap
- * on the page behind it.
- */
 export function SongInfoModal({ open, onOpenChange }: SongInfoModalProps) {
   const currentSong = usePlayerStore((state) => state.currentSong);
 
@@ -57,28 +47,26 @@ export function SongInfoModal({ open, onOpenChange }: SongInfoModalProps) {
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-      <DrawerContent className="max-h-[85vh] border-border bg-card">
+      <DrawerContent className="max-h-[85vh]">
         <DrawerHeader className="px-6 pb-2 text-left">
-          <DrawerTitle className="font-syne text-xl font-bold">Track details</DrawerTitle>
-          <DrawerDescription className="truncate">{currentSong.title}</DrawerDescription>
+          <DrawerTitle>Track details</DrawerTitle>
+          <DrawerDescription className="mt-1 truncate">{currentSong.title}</DrawerDescription>
         </DrawerHeader>
 
         <div className="pb-safe-6 overflow-y-auto px-6">
           {sections.map((section) => {
-            /* A section with nothing in it is not an empty state, it is noise —
-               drop the heading too rather than printing "Unknown" three times. */
             const rows = section.rows.filter((row): row is [string, string] => !!row[1]);
             if (rows.length === 0) return null;
 
             return (
               <section key={section.heading} className="mt-6 first:mt-2">
-                <h3 className="mb-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                <h3 className="board-label mb-2">
                   {section.heading}
                 </h3>
-                <dl className="divide-y divide-border">
+                <dl className="divide-y divide-rule border-y border-rule">
                   {rows.map(([label, value]) => (
-                    <div key={label} className="flex items-baseline justify-between gap-6 py-2.5">
-                      <dt className="shrink-0 text-[13px] text-muted-foreground">{label}</dt>
+                    <div key={label} className="flex items-baseline justify-between gap-6 py-3">
+                      <dt className="board-label shrink-0">{label}</dt>
                       <dd className="min-w-0 truncate text-right font-mono text-[13px] tabular-nums text-foreground">
                         {value}
                       </dd>

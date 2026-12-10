@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { useLocation } from 'wouter';
 import { useAuthStore } from '../store/authStore';
 import { ping } from '../api/user';
-import { Music } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 
@@ -32,53 +31,67 @@ export default function Login() {
 
   return (
     <main className="flex min-h-screen flex-col items-center justify-center bg-background p-6">
-      <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-7 animate-in fade-in slide-in-from-bottom-4 duration-500">
-        <div className="mb-7 flex flex-col items-center gap-3 text-center">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary/15 text-primary">
-            <Music size={24} />
-          </div>
-          <h1 className="font-display text-4xl font-medium tracking-[-0.02em] text-foreground">
+      <div className="w-full max-w-sm overflow-hidden rounded-[8px] border border-rule bg-card animate-in fade-in slide-in-from-bottom-4 duration-500">
+        <div className="border-b border-dashed border-rule px-6 pb-5 pt-6">
+          <h1 className="font-display text-6xl font-semibold uppercase leading-none tracking-[0.04em] text-foreground">
             Musico
           </h1>
-          <p className="text-sm text-muted-foreground">
-            Connect to your Navidrome library
-          </p>
+          <p className="board-label mt-3">Sign in to your music library</p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4 p-6">
           {error && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-center text-sm text-destructive">
+            <div
+              role="alert"
+              className="rounded-[4px] border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive"
+            >
               {error}
             </div>
           )}
 
-          <Input
-            type="text"
-            placeholder="Username"
-            value={username}
-            onChange={e => setUsername(e.target.value)}
-            className="h-11 bg-background"
-            required
-          />
+          <div>
+            <p className="board-label mb-1.5">Server</p>
+            <p className="flex h-11 items-center rounded-[4px] border border-rule px-4 font-mono text-[13px] text-muted-foreground">
+              music.prashantshirke.me
+            </p>
+          </div>
 
-          <Input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={e => setPassword(e.target.value)}
-            className="h-11 bg-background"
-            required
-          />
+          <div>
+            <label htmlFor="login-username" className="board-label mb-1.5 block">Username</label>
+            <Input
+              id="login-username"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={e => setUsername(e.target.value)}
+              className="h-12 font-mono"
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="login-password" className="board-label mb-1.5 block">Password</label>
+            <Input
+              id="login-password"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={e => setPassword(e.target.value)}
+              className="h-12 font-mono"
+              required
+            />
+          </div>
 
           <Button
             type="submit"
+            variant="signal"
             disabled={isLoading}
-            className="h-11 w-full rounded-lg bg-primary text-primary-foreground hover:bg-primary/90"
+            className="h-12 w-full rounded-[6px] font-mono text-sm uppercase tracking-[0.14em]"
           >
             {isLoading ? (
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-primary-foreground border-t-transparent" />
+              <div className="h-4 w-4 animate-spin rounded-full border-2 border-signal-foreground border-t-transparent" />
             ) : (
-              'Connect'
+              'Sign in'
             )}
           </Button>
         </form>

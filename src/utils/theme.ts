@@ -23,7 +23,7 @@ export function applyTheme(theme: ThemeMode) {
   document.documentElement.classList.toggle('dark', resolved === 'dark');
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) {
-    meta.setAttribute('content', resolved === 'dark' ? '#000000' : '#faf9f5');
+    meta.setAttribute('content', resolved === 'dark' ? '#0b0d10' : '#e6e8eb');
   }
   localStorage.setItem(THEME_STORAGE_KEY, theme);
 }

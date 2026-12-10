@@ -10,7 +10,7 @@ const config: CapacitorConfig = {
     allowNavigation: ['musico.prashantshirke.me', 'music.prashantshirke.me'],
   },
   android: {
-    backgroundColor: '#000000',
+    backgroundColor: '#0b0d10',
   },
 };
 

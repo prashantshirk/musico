@@ -75,15 +75,12 @@ export function LyricsPanel({ open, onOpenChange }: LyricsPanelProps) {
 
   return (
     <Drawer open={open} onOpenChange={onOpenChange} shouldScaleBackground={false}>
-      <DrawerContent className="h-[92vh] border-border bg-background">
+      <DrawerContent className="h-[92vh]">
         <DrawerTitle className="sr-only">Lyrics</DrawerTitle>
 
         <div
           ref={scrollerRef}
           className="hide-scrollbar flex-1 overflow-y-auto px-6 pb-24 pt-8"
-          /* The fade was previously a `mask-image-fade` class that does not
-             exist in the stylesheet, so the lyrics ran hard into the drag
-             handle. Declared here instead of relying on a phantom utility. */
           style={{
             maskImage: 'linear-gradient(to bottom, transparent, black 12%, black 82%, transparent)',
             WebkitMaskImage: 'linear-gradient(to bottom, transparent, black 12%, black 82%, transparent)',
@@ -92,7 +89,7 @@ export function LyricsPanel({ open, onOpenChange }: LyricsPanelProps) {
           {isLoading ? (
             <div className="mx-auto flex max-w-2xl flex-col items-center gap-6" aria-label="Loading lyrics">
               {SKELETON_WIDTHS.map((width, i) => (
-                <Skeleton key={i} className="h-7 rounded-lg" style={{ width }} />
+                <Skeleton key={i} className="h-7 rounded-[4px]" style={{ width }} />
               ))}
             </div>
           ) : lines.length > 0 ? (
@@ -102,10 +99,8 @@ export function LyricsPanel({ open, onOpenChange }: LyricsPanelProps) {
                   key={i}
                   data-line={i}
                   aria-current={i === activeIndex ? 'true' : undefined}
-                  /* Opacity and weight carry the active line; scaling it used to
-                     nudge every line below it on each beat. */
                   className={cn(
-                    'font-syne text-2xl font-bold transition-colors duration-300 md:text-3xl lg:text-4xl',
+                    'font-display text-3xl font-semibold uppercase leading-tight tracking-[0.02em] transition-colors duration-300 md:text-4xl lg:text-5xl',
                     i === activeIndex ? 'text-foreground' : 'text-muted-foreground'
                   )}
                 >
@@ -114,11 +109,11 @@ export function LyricsPanel({ open, onOpenChange }: LyricsPanelProps) {
               ))}
             </div>
           ) : unsyncedLyrics?.value ? (
-            <div className="mx-auto max-w-2xl whitespace-pre-wrap text-center font-syne text-xl font-semibold leading-relaxed text-foreground md:text-2xl">
+            <div className="mx-auto max-w-2xl whitespace-pre-wrap text-center font-display text-2xl font-medium leading-relaxed tracking-[0.02em] text-foreground md:text-3xl">
               {unsyncedLyrics.value}
             </div>
           ) : (
-            <p className="pt-16 text-center font-syne text-xl text-muted-foreground">
+            <p className="board-label pt-16 text-center">
               No lyrics found
             </p>
           )}

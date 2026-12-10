@@ -1,38 +1,44 @@
 import { Link, useLocation } from 'wouter';
-import { Home, Search, Library } from 'lucide-react';
+import { PRIMARY_NAV } from './nav';
+import { cn } from '../lib/utils';
 
 export function BottomNav() {
   const [location] = useLocation();
 
-  const tabs = [
-    { name: 'Home', path: '/home', icon: Home },
-    { name: 'Search', path: '/search', icon: Search },
-    { name: 'Your Library', path: '/library', icon: Library },
-  ];
-
   return (
     <nav
-      className="fixed bottom-0 left-0 right-0 z-50 border-t border-border bg-background/95 backdrop-blur-xl"
+      aria-label="Main"
+      className="fixed bottom-0 left-0 right-0 z-50 border-t border-rule bg-background lg:hidden"
       style={{
         height: 'calc(4rem + env(safe-area-inset-bottom, 0px))',
         paddingBottom: 'env(safe-area-inset-bottom, 0px)',
       }}
     >
-      <div className="mx-auto flex h-full max-w-xl items-center justify-around px-2">
-        {tabs.map(tab => {
+      <div className="mx-auto flex h-full max-w-xl items-stretch">
+        {PRIMARY_NAV.map(tab => {
           const isActive = location.startsWith(tab.path);
           const Icon = tab.icon;
           return (
             <Link
               key={tab.path}
               href={tab.path}
-              className="h-full flex-1"
               aria-current={isActive ? 'page' : undefined}
+              className={cn(
+                'relative flex flex-1 flex-col items-center justify-center gap-1.5 transition-colors',
+                isActive ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
+              )}
             >
-              <div className={`flex h-full flex-col items-center justify-center gap-1 transition-opacity active:opacity-50 ${isActive ? 'text-primary' : 'text-muted-foreground hover:text-foreground'}`}>
-                <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden="true" />
-                <span className="text-[10px] font-medium leading-none tracking-wide">{tab.name}</span>
-              </div>
+              <span
+                aria-hidden
+                className={cn(
+                  'absolute inset-x-5 top-0 h-[3px] transition-colors',
+                  isActive ? 'bg-signal' : 'bg-transparent',
+                )}
+              />
+              <Icon size={22} strokeWidth={isActive ? 2.25 : 1.75} aria-hidden="true" />
+              <span className="font-mono text-[11px] font-medium uppercase leading-none tracking-[0.12em]">
+                {tab.name}
+              </span>
             </Link>
           );
         })}

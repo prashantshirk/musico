@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-10T17:30:00Z",
+  "title": "Design System: Musico",
+  "extensions": {
+    "colorMeta": {
+      "signal-yellow": { "role": "primary", "displayName": "Signal Yellow", "canonical": "#ffd400", "tonalRamp": ["#fff6bf", "#ffe866", "#ffd400", "#c9a800", "#8a7300"] },
+      "ink": { "role": "neutral", "displayName": "Ink", "canonical": "#0b0d10", "tonalRamp": ["#0b0d10", "#13171c", "#1c2127", "#23292f", "#8c939b", "#e6e8eb"] },
+      "alarm-red": { "role": "error", "displayName": "Alarm Red", "canonical": "#ff5a4e" }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Display", "purpose": "Song, album, artist and playlist names in heroes and Now Playing." },
+      "headline": { "displayName": "Headline", "purpose": "Uppercase section and page titles." },
+      "label": { "displayName": "Board label", "purpose": "Mono uppercase column headers, segment labels, chips." },
+      "data": { "displayName": "Data", "purpose": "Every number: durations, departure times, counts." }
+    },
+    "shadows": [
+      { "name": "drag-lift", "value": "0 8px 24px -8px rgba(0,0,0,0.5)", "purpose": "Only on a queue row while it is being dragged." }
+    ],
+    "motion": [
+      { "name": "rerank", "value": "420ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Departure board rows moving to their new position." },
+      { "name": "arrival-hold", "value": "1.6s cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Yellow flash settling to an 8% tint on newly arrived queue rows." }
+    ],
+    "breakpoints": [
+      { "name": "sm", "value": "640px" },
+      { "name": "md", "value": "768px" },
+      { "name": "lg", "value": "1024px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Play Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single primary action on a screen, usually Play.",
+      "html": "<button class=\"ds-play\">&#9654; PLAY</button>",
+      "css": ".ds-play { background: #ffd400; color: #0b0d10; height: 48px; padding: 0 24px; border: 0; border-radius: 6px; font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: 0.14em; }"
+    },
+    {
+      "name": "Live Chip",
+      "kind": "chip",
+      "refersTo": "chip-live",
+      "description": "Marks live state: Now playing, New.",
+      "html": "<span class=\"ds-chip\">NOW PLAYING</span>",
+      "css": ".ds-chip { display: inline-flex; align-items: center; height: 24px; padding: 0 8px; background: #ffd400; color: #0b0d10; border-radius: 3px; font: 500 11px/1 'JetBrains Mono', monospace; letter-spacing: 0.12em; }"
+    },
+    {
+      "name": "Board Row",
+      "kind": "custom",
+      "refersTo": "board-row",
+      "description": "A song in any list: index, art, title over artist, tabular time.",
+      "html": "<div class=\"ds-row\"><span class=\"i\">01</span><span class=\"t\">Do I Wanna Know?<small>Arctic Monkeys</small></span><span class=\"d\">4:26</span></div>",
+      "css": ".ds-row { display: flex; align-items: center; gap: 12px; height: 56px; padding: 0 8px; background: #0b0d10; color: #e6e8eb; border-bottom: 1px solid #23292f; font: 500 15px/1.35 Inter, sans-serif; } .ds-row .i, .ds-row .d { font: 400 13px 'JetBrains Mono', monospace; color: #8c939b; } .ds-row .t { flex: 1; display: flex; flex-direction: column; } .ds-row small { font-weight: 400; font-size: 13px; color: #8c939b; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Departure Board",
+    "overview": "Musico reads like a live departure board for music: what is playing now and what leaves next, in exact columns that update in place. Ink ground, flat slate panels, 1px hairlines, condensed display names, mono uppercase labels and tabular numbers. Signal yellow is reserved for live state.",
+    "rules": ["The Live Signal Rule: yellow means happening now, never decoration or idle state.", "The Scale Contrast Rule: display names and tiny labels, nothing in between."],
+    "dos": ["Keep yellow for live state", "Set numbers in tabular mono", "Separate with hairlines"],
+    "donts": ["No eyebrow above headings", "No glass, blur or decorative gradients", "No yellow on paused/idle"]
+  }
+}

@@ -1,21 +1,18 @@
 import { useEffect, useRef } from 'react';
 import { useLocation } from 'wouter';
-import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
+import { Pause, Play, SkipForward } from 'lucide-react';
 import { usePlayerStore } from '../store/playerStore';
 import { usePlayer } from '../hooks/usePlayer';
-import { useArtworkAccent, PLAYER_ART_SIZE } from '../hooks/useArtworkAccent';
 import { CoverArt } from './CoverArt';
-import { Button } from './ui/button';
+import { PLAYER_ART_SIZE } from '../hooks/useArtworkAccent';
 
 export function MiniPlayer() {
   const [, setLocation] = useLocation();
-  const { togglePlay, next, previous } = usePlayer();
+  const { togglePlay, next } = usePlayer();
 
   const currentSong = usePlayerStore(state => state.currentSong);
   const isPlaying = usePlayerStore(state => state.isPlaying);
-
-  const artId = currentSong?.albumId || currentSong?.id;
-  const accent = useArtworkAccent(artId);
+  const isLoading = usePlayerStore(state => state.isLoading);
 
   const traceRef = useRef<HTMLDivElement>(null);
   const touchStartYRef = useRef<number | null>(null);
@@ -34,6 +31,7 @@ export function MiniPlayer() {
   if (!currentSong) return null;
 
   const open = () => setLocation('/now-playing');
+  const artId = currentSong.albumId || currentSong.id;
 
   return (
     <div
@@ -62,80 +60,47 @@ export function MiniPlayer() {
           open();
         }
       }}
-      className="fixed left-2.5 right-2.5 z-40 mx-auto flex h-16 max-w-xl cursor-pointer select-none items-center gap-2.5 overflow-hidden rounded-2xl border border-border bg-card/95 pl-2.5 pr-2 backdrop-blur-xl transition-colors active:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      style={{
-        bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px) + 0.5rem)',
-        boxShadow: '0 12px 32px -10px rgba(0, 0, 0, 0.45)',
-      }}
+      className="fixed inset-x-0 z-40 cursor-pointer select-none border-t border-rule bg-card lg:hidden"
+      style={{ bottom: 'calc(4rem + env(safe-area-inset-bottom, 0px))' }}
     >
-      <CoverArt
-        id={artId || ''}
-        alt={currentSong.album || currentSong.title}
-        size={PLAYER_ART_SIZE}
-        className="h-11 w-11 shrink-0 rounded-xl bg-muted ring-1 ring-border"
-      />
-
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium leading-tight text-foreground">
-          {currentSong.title}
-        </p>
-        <p className="mt-0.5 truncate text-xs leading-tight text-muted-foreground">
-          {currentSong.artist}
-        </p>
+      <div className="absolute inset-x-0 top-0 h-[2px] bg-rule">
+        <div ref={traceRef} className="h-full w-full origin-left bg-signal" style={{ transform: 'scaleX(0)' }} />
       </div>
 
-      <div className="flex shrink-0 items-center gap-0.5">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation();
-            previous();
-          }}
-          aria-label="Previous track"
-          className="h-10 w-10 rounded-full text-muted-foreground hover:text-foreground"
-        >
-          <SkipBack size={18} fill="currentColor" aria-hidden="true" />
-        </Button>
+      <div className="mx-auto flex h-16 max-w-xl items-center gap-3 pl-3 pr-1.5">
+        <CoverArt
+          id={artId}
+          alt={currentSong.album || currentSong.title}
+          size={PLAYER_ART_SIZE}
+          className="h-11 w-11 shrink-0 rounded-[3px] bg-muted"
+        />
 
-        <Button
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] font-medium leading-tight text-foreground">{currentSong.title}</p>
+          <p className="mt-0.5 truncate font-mono text-[11px] uppercase leading-tight tracking-[0.1em] text-muted-foreground">
+            {isLoading ? 'Buffering' : currentSong.artist}
+          </p>
+        </div>
+
+        <button
           type="button"
-          variant="secondary"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation();
-            togglePlay();
-          }}
+          onClick={(e) => { e.stopPropagation(); togglePlay(); }}
           aria-label={isPlaying ? 'Pause' : 'Play'}
-          className="h-10 w-10 rounded-full bg-foreground text-background hover:bg-foreground/90"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] bg-signal text-signal-foreground transition-opacity active:opacity-80"
         >
           {isPlaying
-            ? <Pause size={18} fill="currentColor" aria-hidden="true" />
-            : <Play size={18} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
-        </Button>
+            ? <Pause size={20} fill="currentColor" aria-hidden="true" />
+            : <Play size={20} fill="currentColor" className="ml-0.5" aria-hidden="true" />}
+        </button>
 
-        <Button
+        <button
           type="button"
-          variant="ghost"
-          size="icon"
-          onClick={(e) => {
-            e.stopPropagation();
-            next();
-          }}
+          onClick={(e) => { e.stopPropagation(); next(); }}
           aria-label="Next track"
-          className="h-10 w-10 rounded-full text-muted-foreground hover:text-foreground"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] text-foreground transition-opacity active:opacity-60"
         >
-          <SkipForward size={18} fill="currentColor" aria-hidden="true" />
-        </Button>
-      </div>
-
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[2px] bg-foreground/10">
-        <div
-          ref={traceRef}
-          className="h-full w-full origin-left"
-          style={{ backgroundColor: accent, transform: 'scaleX(0)' }}
-        />
+          <SkipForward size={20} fill="currentColor" aria-hidden="true" />
+        </button>
       </div>
     </div>
   );

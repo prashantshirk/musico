@@ -1,10 +1,10 @@
 import { Link, useLocation } from 'wouter';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, Disc3, Heart, ListMusic, Users } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import { getAlbumList, getArtists, getStarred } from '../api/browsing';
 import { getPlaylists } from '../api/playlists';
 import { CoverArt } from '../components/CoverArt';
-import { Skeleton } from '../components/ui/skeleton';
+import { SectionHeading, EmptyState } from '../components/board';
 
 export default function ListeningStats() {
   const [, setLocation] = useLocation();
@@ -38,89 +38,96 @@ export default function ListeningStats() {
   );
 
   const summary = [
-    { label: 'Liked songs', value: starred?.song?.length ?? '—', icon: Heart },
-    { label: 'Playlists', value: playlists?.length ?? '—', icon: ListMusic },
-    { label: 'Artists', value: totalArtistCount || '—', icon: Users },
-    { label: 'Top album plays', value: totalAlbumPlays || '—', icon: Disc3 },
+    { label: 'Liked songs', value: starred?.song?.length ?? '—' },
+    { label: 'Playlists', value: playlists?.length ?? '—' },
+    { label: 'Artists', value: totalArtistCount || '—' },
+    { label: 'Top album plays', value: totalAlbumPlays || '—' },
   ];
 
   return (
-    <div className="min-h-screen bg-background pb-36 animate-in fade-in duration-300">
-      <header className="pt-safe sticky top-0 z-20 flex items-center gap-2 border-b border-border bg-background/95 px-2 py-2.5 backdrop-blur-xl">
-        <button
-          type="button"
-          onClick={() => window.history.length > 1 ? window.history.back() : setLocation('/home')}
-          aria-label="Back"
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-accent"
-        >
-          <ArrowLeft size={22} aria-hidden="true" />
-        </button>
-        <h1 className="font-display text-2xl font-medium tracking-tight text-foreground">
-          Listening Stats
-        </h1>
+    <div className="min-h-screen bg-background pb-40 animate-in fade-in duration-300 lg:pb-12">
+      <header className="pt-safe sticky top-0 z-20 border-b border-rule bg-background">
+        <div className="mx-auto flex w-full max-w-6xl items-center gap-2 px-4 py-2 lg:px-8">
+          <button
+            type="button"
+            onClick={() => window.history.length > 1 ? window.history.back() : setLocation('/home')}
+            aria-label="Back"
+            className="-ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] text-foreground transition-colors hover:bg-accent"
+          >
+            <ArrowLeft size={22} aria-hidden="true" />
+          </button>
+          <h1 className="font-display text-[28px] font-semibold uppercase leading-none tracking-[0.02em] text-foreground">
+            Listening stats
+          </h1>
+        </div>
       </header>
 
-      <main className="mx-auto flex max-w-2xl flex-col gap-7 px-4 pt-6">
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {summary.map((item) => {
-            const Icon = item.icon;
-            return (
-              <div
-                key={item.label}
-                className="rounded-xl border border-border bg-card p-4"
-              >
-                <Icon size={16} className="text-primary" aria-hidden="true" />
-                <p className="mt-3 font-display text-3xl font-medium tracking-[-0.02em] text-foreground">
-                  {item.value}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">{item.label}</p>
-              </div>
-            );
-          })}
-        </section>
+      <main className="mx-auto flex w-full max-w-3xl flex-col gap-10 px-4 pt-8 lg:px-8">
+        <dl className="grid grid-cols-2 border-y border-rule sm:grid-cols-4 sm:divide-x sm:divide-rule">
+          {summary.map((item, i) => (
+            <div
+              key={item.label}
+              className={`px-3 py-4 ${i % 2 === 1 ? 'border-l border-rule sm:border-l-0' : ''} ${i > 1 ? 'border-t border-rule sm:border-t-0' : ''}`}
+            >
+              <dt className="board-label">{item.label}</dt>
+              <dd className="mt-2 font-display text-5xl font-semibold leading-none tabular-nums text-foreground">
+                {item.value}
+              </dd>
+            </div>
+          ))}
+        </dl>
 
         <section>
-          <div className="mb-3 flex items-center gap-3">
-            <h2 className="font-display text-2xl font-medium tracking-[-0.02em] text-foreground">
-              Most Played Albums
-            </h2>
-            <div className="h-px flex-1 bg-border" aria-hidden="true" />
-          </div>
+          <SectionHeading title="Most played albums" meta={topAlbums?.length ? String(topAlbums.length).padStart(2, '0') : undefined} />
 
           {loadingAlbums ? (
-            <div className="space-y-2.5">
+            <div className="mt-2 space-y-1">
               {Array.from({ length: 6 }).map((_, i) => (
-                <Skeleton key={i} className="h-16 w-full rounded-xl" />
+                <div key={i} className="h-14 w-full animate-pulse rounded-[4px] bg-muted" />
               ))}
             </div>
           ) : !topAlbums?.length ? (
-            <p className="py-8 text-center text-sm text-muted-foreground">
-              Play a few tracks to build your listening stats.
-            </p>
+            <EmptyState
+              title="Nothing played yet"
+              body="Play a few tracks to build your listening stats."
+              action={
+                <Link
+                  href="/home"
+                  className="board-label flex min-h-11 items-center text-foreground underline-offset-4 hover:underline"
+                >
+                  Go to home
+                </Link>
+              }
+            />
           ) : (
-            <div className="flex flex-col gap-2">
+            <div>
+              <div aria-hidden className="flex items-center gap-3 border-b border-rule px-2 pb-2 pt-3">
+                <span className="board-label w-8 text-center">#</span>
+                <span className="board-label flex-1">Album</span>
+                <span className="board-label w-20 text-right">Plays</span>
+              </div>
               {topAlbums.map((album: any, idx: number) => (
                 <Link
                   key={album.id}
                   href={`/album/${album.id}`}
-                  className="flex items-center gap-3.5 rounded-xl border border-border bg-card p-2.5 transition-colors hover:bg-accent"
+                  className="hover-elevate flex min-h-14 items-center gap-3 border-b border-rule/70 px-2 py-1.5"
                 >
-                  <span className="w-6 text-center font-mono text-xs font-medium tabular-nums text-muted-foreground">
+                  <span className="w-8 shrink-0 text-center font-mono text-sm tabular-nums text-muted-foreground">
                     {String(idx + 1).padStart(2, '0')}
                   </span>
                   <CoverArt
                     id={album.id}
                     alt={album.name}
                     size={128}
-                    className="h-12 w-12 shrink-0 rounded-lg bg-muted ring-1 ring-border"
+                    className="h-11 w-11 shrink-0 rounded-[3px] bg-muted"
                   />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-sm font-medium text-foreground">{album.name}</p>
-                    <p className="truncate text-xs text-muted-foreground">{album.artist}</p>
+                    <p className="truncate text-[15px] font-medium leading-snug text-foreground">{album.name}</p>
+                    <p className="truncate text-[13px] leading-snug text-muted-foreground">{album.artist}</p>
                   </div>
                   {typeof album.playCount === 'number' && (
-                    <span className="shrink-0 rounded-full bg-secondary px-2.5 py-1 font-mono text-[11px] font-medium tabular-nums text-foreground">
-                      {album.playCount} plays
+                    <span className="w-20 shrink-0 text-right font-mono text-[13px] tabular-nums text-foreground">
+                      {album.playCount}
                     </span>
                   )}
                 </Link>

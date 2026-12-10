@@ -19,7 +19,6 @@ import {
 
 type View = 'actions' | 'details' | 'playlists';
 
-/** One tappable line. 56px tall, which is the row height the rest of the app uses. */
 function ActionRow({
   icon, label, hint, onClick, chevron, tinted, disabled,
 }: {
@@ -36,12 +35,12 @@ function ActionRow({
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="hover-elevate active-elevate-2 flex h-14 w-full items-center gap-3.5 rounded-xl px-3 text-left disabled:opacity-50"
+      className="hover-elevate active-elevate-2 flex min-h-14 w-full items-center gap-3.5 border-b border-rule/70 px-3 text-left disabled:opacity-50"
     >
       <span
         className={cn(
-          'flex h-9 w-9 shrink-0 items-center justify-center rounded-full',
-          tinted ? 'bg-primary text-primary-foreground' : 'bg-secondary text-foreground'
+          'flex h-9 w-9 shrink-0 items-center justify-center rounded-[4px]',
+          tinted ? 'bg-signal text-signal-foreground' : 'text-foreground'
         )}
       >
         {icon}
@@ -51,7 +50,7 @@ function ActionRow({
           {label}
         </span>
         {hint && (
-          <span className="mt-0.5 block truncate font-mono text-[10px] uppercase tracking-[0.14em] text-muted-foreground">
+          <span className="board-label mt-0.5 block truncate">
             {hint}
           </span>
         )}
@@ -60,20 +59,6 @@ function ActionRow({
     </button>
   );
 }
-/**
- * The one song menu in the app, mounted above the router.
- *
- * It used to be a Radix dialog rendered *inside* each SongRow, which had two
- * problems on a phone. The row is itself a `role="button"` that starts
- * playback, so the menu had to fight its way out with stopPropagation; and song
- * lists are virtualized, so a row can unmount while its overlay is still
- * closing — leaving `pointer-events: none` on <body> and killing every tap in
- * the app until the next full re-render. Both go away once the sheet lives here
- * and rows only push a song into `songMenuStore`.
- *
- * It also does more than the old one, which only printed facts: queue actions,
- * an AI radio seed, playlist filing, and navigation to the album or artist.
- */
 export function SongActionSheet() {
   const song = useSongMenuStore(state => state.song);
   const open = useSongMenuStore(state => state.open);
@@ -211,30 +196,30 @@ export function SongActionSheet() {
      * element exists. vaul needs the close transition to run to put <body> back
      * the way it found it. */
     <Drawer open={open} onOpenChange={setOpen} shouldScaleBackground={false}>
-      <DrawerContent className="max-h-[88vh] border-border bg-card">
+      <DrawerContent className="max-h-[88vh]">
         <div className="flex items-center gap-3 px-4 pb-3 pt-3">
           {view === 'actions' ? (
             <CoverArt
               id={song.albumId || song.id}
               alt={song.album || song.title}
               size={200}
-              className="h-14 w-14 shrink-0 rounded-lg bg-muted"
+              className="h-14 w-14 shrink-0 rounded-[4px] bg-muted"
             />
           ) : (
             <button
               type="button"
               onClick={() => setView('actions')}
               aria-label="Back"
-              className="hover-elevate active-elevate-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-foreground"
+              className="hover-elevate active-elevate-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-[4px] text-foreground"
             >
               <ChevronLeft size={22} aria-hidden="true" />
             </button>
           )}
           <div className="min-w-0 flex-1">
-            <DrawerTitle className="truncate font-syne text-[17px] font-bold leading-tight">
+            <DrawerTitle className="truncate font-display text-[22px] font-semibold uppercase leading-none tracking-[0.02em]">
               {heading}
             </DrawerTitle>
-            <DrawerDescription className="truncate text-[13px]">
+            <DrawerDescription className="mt-1 truncate text-[13px]">
               {view === 'actions' ? song.artist : song.title}
             </DrawerDescription>
           </div>
@@ -266,9 +251,7 @@ export function SongActionSheet() {
                 onClick={startAiRadio}
               />
 
-              <div className="my-1.5 h-px bg-border" aria-hidden="true" />
-
-              <ActionRow
+                            <ActionRow
                 icon={<Star size={18} fill={isStarred ? 'currentColor' : 'none'} aria-hidden="true" />}
                 label={isStarred ? 'Remove from favourites' : 'Add to favourites'}
                 onClick={toggleStar}
@@ -280,8 +263,7 @@ export function SongActionSheet() {
                 chevron
               />
 
-              <div className="my-1.5 h-px bg-border" aria-hidden="true" />
-              {song.albumId && (
+                            {song.albumId && (
                 <ActionRow
                   icon={<Disc3 size={18} aria-hidden="true" />}
                   label="Go to album"
@@ -308,20 +290,20 @@ export function SongActionSheet() {
             </div>
           )}
           {view === 'details' && (
-            <div className="px-2 pb-2">
+            <div className="px-3 pb-2">
               {specs.map(section => {
                 const rows = section.rows.filter((row): row is [string, string] => !!row[1]);
                 if (rows.length === 0) return null;
 
                 return (
                   <section key={section.heading} className="mt-5 first:mt-1">
-                    <h3 className="mb-1.5 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                    <h3 className="board-label mb-1.5">
                       {section.heading}
                     </h3>
-                    <dl className="divide-y divide-border">
+                    <dl className="divide-y divide-rule">
                       {rows.map(([label, value]) => (
-                        <div key={label} className="flex items-baseline justify-between gap-6 py-2.5">
-                          <dt className="shrink-0 text-[13px] text-muted-foreground">{label}</dt>
+                        <div key={label} className="flex items-baseline justify-between gap-6 py-3">
+                          <dt className="board-label shrink-0">{label}</dt>
                           <dd className="min-w-0 truncate text-right font-mono text-[13px] tabular-nums text-foreground">
                             {value}
                           </dd>
@@ -337,7 +319,7 @@ export function SongActionSheet() {
           {view === 'playlists' && (
             <div className="flex flex-col pb-2">
               {loadingPlaylists && !playlists &&
-                [0, 1, 2, 3].map(i => <Skeleton key={i} className="mx-1 mb-2 h-14 rounded-xl" />)}
+                [0, 1, 2, 3].map(i => <Skeleton key={i} className="mx-1 mb-2 h-14 rounded-[4px]" />)}
 
               {playlists?.map((playlist: any) => (
                 <ActionRow

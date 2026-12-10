@@ -3,7 +3,6 @@ import { BarChart3, ChevronRight, History, Settings } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from './ui/sheet';
-import { Separator } from './ui/separator';
 import { Avatar, AvatarFallback, AvatarImage } from './ui/avatar';
 
 interface ProfileDrawerProps {
@@ -49,7 +48,7 @@ export function ProfileDrawer({ open, onOpenChange }: ProfileDrawerProps) {
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent side="left" className="w-[82vw] max-w-sm border-r border-border bg-background p-0">
+      <SheetContent side="left" className="w-[82vw] max-w-sm border-r border-rule bg-card p-0">
         <SheetHeader className="sr-only">
           <SheetTitle>Account menu</SheetTitle>
         </SheetHeader>
@@ -58,27 +57,26 @@ export function ProfileDrawer({ open, onOpenChange }: ProfileDrawerProps) {
           <button
             type="button"
             onClick={() => navigate('/profile')}
-            className="flex w-full items-center gap-3.5 px-5 py-6 text-left transition-colors hover:bg-accent/50"
+            className="hover-elevate flex min-h-14 w-full items-center gap-4 border-b border-rule px-5 py-6 text-left"
           >
-            <Avatar className="h-14 w-14 border border-border">
+            <Avatar className="h-14 w-14 rounded-[4px] border border-rule">
               {profileAvatar && <AvatarImage src={profileAvatar} alt={displayName} className="object-cover" />}
-              <AvatarFallback className="bg-primary/15 font-display text-2xl font-medium text-primary">
+              <AvatarFallback className="rounded-[4px] bg-muted font-display text-2xl font-semibold text-foreground">
                 {initial}
               </AvatarFallback>
             </Avatar>
             <div className="min-w-0 flex-1">
-              <p className="truncate font-display text-2xl font-medium leading-tight tracking-[-0.02em] text-foreground">
+              <p className="truncate font-display text-3xl font-semibold uppercase leading-none tracking-[0.02em] text-foreground">
                 {displayName}
               </p>
-              <span className="mt-0.5 inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground">
-                View profile <ChevronRight size={13} aria-hidden="true" />
-              </span>
+              <p className="board-label mt-2 flex items-center gap-1">
+                View profile <ChevronRight size={12} aria-hidden="true" />
+              </p>
+              <p className="mt-0.5 truncate font-mono text-[11px] text-muted-foreground">music.prashantshirke.me</p>
             </div>
           </button>
 
-          <Separator />
-
-          <nav className="flex flex-col gap-1 p-3">
+          <nav className="flex flex-col">
             {items.map((item) => {
               const Icon = item.icon;
               return (
@@ -86,14 +84,12 @@ export function ProfileDrawer({ open, onOpenChange }: ProfileDrawerProps) {
                   key={item.path}
                   type="button"
                   onClick={() => navigate(item.path)}
-                  className="flex w-full items-center gap-3.5 rounded-xl px-3 py-3.5 text-left transition-colors hover:bg-accent active:bg-accent"
+                  className="hover-elevate active-elevate-2 flex min-h-14 w-full items-center gap-4 border-b border-rule/70 px-5 py-3 text-left"
                 >
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-card text-foreground">
-                    <Icon size={19} aria-hidden="true" />
-                  </div>
+                  <Icon size={19} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground">{item.label}</p>
-                    <p className="text-xs text-muted-foreground">{item.hint}</p>
+                    <p className="text-[15px] font-medium text-foreground">{item.label}</p>
+                    <p className="text-[13px] text-muted-foreground">{item.hint}</p>
                   </div>
                   <ChevronRight size={16} className="shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>
