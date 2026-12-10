@@ -5,6 +5,7 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import androidx.activity.EdgeToEdge;
+import androidx.activity.OnBackPressedCallback;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import com.getcapacitor.BridgeActivity;
@@ -16,6 +17,20 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(MediaControlsPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
+        getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+            @Override
+            public void handleOnBackPressed() {
+                if (getBridge() == null || getBridge().getWebView() == null) {
+                    moveTaskToBack(true);
+                    return;
+                }
+                getBridge().getWebView().evaluateJavascript(
+                        "window.__musicoBack ? window.__musicoBack() : false",
+                        handled -> {
+                            if (!"true".equals(handled)) moveTaskToBack(true);
+                        });
+            }
+        });
 
         if (Build.VERSION.SDK_INT >= 33) {
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)

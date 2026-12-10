@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { Howl, Howler } from 'howler';
 import { usePlayerStore } from '../store/playerStore';
 import { useSettingsStore } from '../store/settingsStore';
-import { streamUrl } from '../api/client';
+import { streamSource } from '../api/client';
 import { scrobble, reportPlaybackState } from '../api/scrobble';
 import { syncPlayQueuePosition } from '../api/annotation';
 import { toast } from './use-toast';
@@ -23,6 +23,9 @@ let playCountForTrack = 0;
 let lastNowPlayingKey: string | null = null;
 let lastSyncedPlayKey: string | null = null;
 let seekSyncTimer: ReturnType<typeof setTimeout> | null = null;
+let streamOffset = 0;
+let currentTranscoded = false;
+let preloadedTranscoded = false;
 
 function syncCurrentQueuePosition(positionMs: number) {
   const { queue, currentSong } = getStore();
@@ -52,7 +55,7 @@ const PROGRESS_INTERVAL_MS = 250;
 const SAVE_INTERVAL_MS = 5000;
 /* 250ms x 24 = 6s of a "playing" Howl whose position has not advanced. */
 const STALL_TICKS_BEFORE_RECOVERY = 24;
-const MAX_STALL_RECOVERIES = 2;
+const MAX_STALL_RECOVERIES = 4;
 /* Global gain is pinned at unity and per-Howl volume is the single source of
  * truth. setVolume() used to write the global while _playSong() wrote the
  * per-sound value, and Howler multiplies the two — so a slider at 0.5 actually
@@ -72,6 +75,33 @@ function stopProgressTick() {
   if (progressTimer) { clearInterval(progressTimer); progressTimer = null; }
   lastSeenPosition = -1;
   stalledTicks = 0;
+}
+
+function absolutePosition(howl: Howl): number | null {
+  const raw = howl.seek();
+  return typeof raw === 'number' && !Number.isNaN(raw) ? streamOffset + raw : null;
+}
+
+function resumeWhenOnline() {
+  window.addEventListener('online', () => {
+    const { currentSong, progress } = getStore();
+    if (!currentSong) return;
+    stallRecoveries = 0;
+    retriedSongId = null;
+    _playSong(currentSong, undefined, false, true, progress);
+  }, { once: true });
+}
+
+function giveUpPlayback(title: string, description: string) {
+  stopProgressTick();
+  cleanupHowl(currentHowl);
+  currentHowl = null;
+  currentHowlSongId = null;
+  getStore().setPlaying(false);
+  getStore().setLoading(false);
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
+  resumeWhenOnline();
+  toast({ variant: 'destructive', title, description });
 }
 
 function cleanupHowl(howl: Howl | null) {
@@ -102,14 +132,7 @@ function recoverFromStall(position: number) {
   if (!song) return;
 
   if (stallRecoveries >= MAX_STALL_RECOVERIES) {
-    stopProgressTick();
-    getStore().setPlaying(false);
-    getStore().setLoading(false);
-    toast({
-      variant: 'destructive',
-      title: 'Playback stalled',
-      description: 'The stream stopped responding. Check your connection to the server.',
-    });
+    giveUpPlayback('Playback paused', 'The stream stopped responding. It resumes when your connection is back, or tap play.');
     return;
   }
 
@@ -127,8 +150,8 @@ function startProgressTick(howl: Howl) {
     // Paused is not stalled. Keep the timer (it costs nothing) but don't judge.
     if (!howl.playing()) { lastSeenPosition = -1; stalledTicks = 0; return; }
 
-    const seek = howl.seek();
-    if (typeof seek !== 'number' || Number.isNaN(seek)) return;
+    const seek = absolutePosition(howl);
+    if (seek === null) return;
 
     if (lastSeenPosition >= 0 && Math.abs(seek - lastSeenPosition) < 0.01) {
       stalledTicks++;
@@ -168,8 +191,10 @@ function schedulePreload(activeSongId: string) {
   const { dataSaver } = useSettingsStore.getState();
   if (preloaderHowl) cleanupHowl(preloaderHowl);
   preloadedSongId = nextSong.id;
+  const source = streamSource(nextSong);
+  preloadedTranscoded = source.transcoded;
   preloaderHowl = new Howl({
-    src: [streamUrl(nextSong.id)],
+    src: [source.url],
     format: ['mp3'],
     html5: true,
     volume: 0,
@@ -189,28 +214,27 @@ function adoptPreloaded(promoted: Howl, song: Song) {
   const playKey = `${song.id}:${++playCountForTrack}`;
   currentHowl = promoted;
   currentHowlSongId = song.id;
+  streamOffset = 0;
+  currentTranscoded = preloadedTranscoded;
   promoted.volume(activeVolume());
 
   // If it finished loading before promotion the 'load' event has already fired,
   // so read the duration directly instead of waiting for an event that won't come.
   if (promoted.state() === 'loaded') {
-    const d = promoted.duration();
-    getStore().setDuration(Number.isFinite(d) && d > 0 ? d : (song.duration || 0));
+    getStore().setDuration(trackDuration(promoted, song));
     getStore().setLoading(false);
   } else {
     getStore().setDuration(song.duration || 0);
     getStore().setLoading(true);
     promoted.once('load', () => {
-      const d = promoted.duration();
-      getStore().setDuration(Number.isFinite(d) && d > 0 ? d : (song.duration || 0));
+      getStore().setDuration(trackDuration(promoted, song));
       getStore().setLoading(false);
     });
   }
 
   promoted.on('play', () => {
     retriedSongId = null;
-    const rawSeek = promoted.seek();
-    const seekPos = typeof rawSeek === 'number' && !Number.isNaN(rawSeek) ? rawSeek : 0;
+    const seekPos = absolutePosition(promoted) ?? 0;
     reportTrackPlay(song, playKey, seekPos * 1000);
     reportPlaybackState(song, seekPos, true);
     getStore().setPlaying(true);
@@ -221,8 +245,7 @@ function adoptPreloaded(promoted: Howl, song: Song) {
   promoted.on('pause', () => {
     getStore().setPlaying(false);
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-    const pos = promoted.seek();
-    const posSec = typeof pos === 'number' && !Number.isNaN(pos) ? pos : getStore().progress;
+    const posSec = absolutePosition(promoted) ?? getStore().progress;
     syncCurrentQueuePosition(posSec * 1000);
     reportPlaybackState(song, posSec, false);
   });
@@ -265,12 +288,7 @@ function handleLoadFailure(song: Song, err: unknown) {
   }
 
   retriedSongId = null;
-  getStore().setPlaying(false);
-  toast({
-    variant: 'destructive',
-    title: 'Playback failed',
-    description: `Could not stream "${song.title}". Check your connection to the server.`,
-  });
+  giveUpPlayback('Playback failed', `Could not stream "${song.title}". It retries when your connection is back.`);
 }
 
 function handleSongEnd(endedHowl: Howl, endedSong: Song) {
@@ -290,6 +308,11 @@ function handleSongEnd(endedHowl: Howl, endedSong: Song) {
     getStore().setLoading(false);
     reportPlaybackState(endedSong, 0, false);
     toast({ title: 'Sleep timer ended', description: 'Playback paused after track.' });
+    return;
+  }
+
+  if (repeat === 'one' && currentTranscoded && streamOffset > 0) {
+    _playSong(endedSong, undefined, false, true);
     return;
   }
 
@@ -364,8 +387,7 @@ function playPrevious() {
 
   // Past the 3s mark, "previous" means restart the current track.
   if (state.progress > 3) {
-    if (currentHowl) currentHowl.seek(0);
-    state.seek(0);
+    seekTo(0);
     return;
   }
 
@@ -394,8 +416,24 @@ function playPrevious() {
   }
 
   // Nothing before this one — restart rather than doing nothing at all.
-  if (currentHowl) currentHowl.seek(0);
-  state.seek(0);
+  seekTo(0);
+}
+
+function trackDuration(howl: Howl, song: Song) {
+  const d = howl.duration();
+  if (currentTranscoded || !Number.isFinite(d) || d <= 0) return song.duration || 0;
+  return d;
+}
+
+function seekTo(seconds: number) {
+  const song = getStore().currentSong;
+  if (!currentHowl || !song) return;
+  getStore().seek(seconds);
+  if (currentTranscoded) {
+    _playSong(song, undefined, false, true, seconds);
+    return;
+  }
+  currentHowl.seek(seconds);
 }
 
 function _playSong(
@@ -426,8 +464,10 @@ function _playSong(
   getStore().setLoading(true);
   useSettingsStore.getState().recordRecentTrack(song);
 
+  const source = streamSource(song, initialSeek ?? 0);
+  const offset = source.transcoded ? Math.floor(initialSeek ?? 0) : 0;
   const howl = new Howl({
-    src: [streamUrl(song.id)],
+    src: [source.url],
     format: ['mp3'],
     html5: true,
     // Stream as soon as the browser has enough data instead of treating the
@@ -435,16 +475,12 @@ function _playSong(
     preload: 'metadata',
     volume: activeVolume(),
     onload: () => {
-      const d = howl.duration();
-      getStore().setDuration(Number.isFinite(d) && d > 0 ? d : (song.duration || 0));
+      getStore().setDuration(trackDuration(howl, song));
       getStore().setLoading(false);
     },
     onplay: () => {
       retriedSongId = null;
-      const rawSeek = howl.seek();
-      const seekPos = typeof rawSeek === 'number' && !Number.isNaN(rawSeek)
-        ? rawSeek
-        : (initialSeek ?? 0);
+      const seekPos = absolutePosition(howl) ?? (initialSeek ?? 0);
       reportTrackPlay(song, playKey, seekPos * 1000);
       reportPlaybackState(song, seekPos, true);
       getStore().setPlaying(true);
@@ -455,8 +491,7 @@ function _playSong(
     onpause: () => {
       getStore().setPlaying(false);
       if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused';
-      const pos = howl.seek();
-      const posSec = typeof pos === 'number' && !Number.isNaN(pos) ? pos : getStore().progress;
+      const posSec = absolutePosition(howl) ?? getStore().progress;
       syncCurrentQueuePosition(posSec * 1000);
       reportPlaybackState(song, posSec, false);
     },
@@ -481,7 +516,9 @@ function _playSong(
 
   currentHowl = howl;
   currentHowlSongId = song.id;
-  if (initialSeek && initialSeek > 0) {
+  streamOffset = offset;
+  currentTranscoded = source.transcoded;
+  if (!source.transcoded && initialSeek && initialSeek > 0) {
     howl.once('load', () => howl.seek(initialSeek));
   }
   howl.play();
@@ -543,8 +580,7 @@ export function usePlayer() {
 
   const seek = useCallback((seconds: number) => {
     if (!currentHowl) return;
-    currentHowl.seek(seconds);
-    getStore().seek(seconds);
+    seekTo(seconds);
     // Seeking resets the stall watchdog — the position legitimately jumped.
     lastSeenPosition = -1;
     stalledTicks = 0;

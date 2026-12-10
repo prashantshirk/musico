@@ -2,6 +2,7 @@ import { useAuthStore } from '../store/authStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { generateAuth, buildParams } from '../utils/auth';
 import { getApiCache, setApiCache } from '../utils/storage';
+import type { Song } from '../types';
 
 const BASE = '/api/navidrome';
 
@@ -60,29 +61,27 @@ export async function subsonicGet<T>(
   return response;
 }
 
-export function streamUrl(songId: string, maxBitRate?: number): string {
+export interface StreamSource {
+  url: string;
+  transcoded: boolean;
+}
+
+export function streamSource(song: Pick<Song, 'id' | 'suffix' | 'bitRate'>, offsetSeconds = 0): StreamSource {
   const { username, password } = useAuthStore.getState();
-  if (!username || !password) return '';
+  if (!username || !password) return { url: '', transcoded: false };
   const { streamingQuality, dataSaver } = useSettingsStore.getState();
   const auth = generateAuth(username, password);
+  const maxBitRate = dataSaver ? 128 : streamingQuality === 'original' ? 0 : Number(streamingQuality);
 
-  if (maxBitRate !== undefined) {
-    const params = buildParams(auth, { id: songId, maxBitRate, format: 'mp3' });
-    return `${BASE}/rest/stream.view?${params}`;
+  if (!maxBitRate) {
+    return { url: `${BASE}/rest/stream.view?${buildParams(auth, { id: song.id, format: 'raw' })}`, transcoded: false };
   }
 
-  if (dataSaver) {
-    const params = buildParams(auth, { id: songId, maxBitRate: 128, format: 'mp3' });
-    return `${BASE}/rest/stream.view?${params}`;
-  }
-
-  if (streamingQuality === 'original') {
-    const params = buildParams(auth, { id: songId, format: 'raw' });
-    return `${BASE}/rest/stream.view?${params}`;
-  }
-
-  const params = buildParams(auth, { id: songId, maxBitRate: Number(streamingQuality), format: 'mp3' });
-  return `${BASE}/rest/stream.view?${params}`;
+  const passthrough = song.suffix?.toLowerCase() === 'mp3' && !!song.bitRate && song.bitRate <= maxBitRate;
+  const offset = Math.floor(offsetSeconds);
+  const params: Record<string, string | number> = { id: song.id, maxBitRate, format: 'mp3' };
+  if (!passthrough && offset > 0) params.timeOffset = offset;
+  return { url: `${BASE}/rest/stream.view?${buildParams(auth, params)}`, transcoded: !passthrough };
 }
 
 export function coverArtUrl(id: string, size = 300): string {

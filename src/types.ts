@@ -11,6 +11,7 @@ export interface Song {
   year?: number;
   genre?: string;
   bitRate?: number;
+  suffix?: string;
   size?: number;
   starred?: string; // ISO date string if starred
   userRating?: number; // 1-5
