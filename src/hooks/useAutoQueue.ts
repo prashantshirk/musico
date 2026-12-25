@@ -2,10 +2,13 @@ import { useEffect, useRef } from 'react';
 import { usePlayerStore } from '../store/playerStore';
 import { useSettingsStore } from '../store/settingsStore';
 import { RecommendationService } from '../services/RecommendationService';
-import { ensureNextPreloaded } from './usePlayer';
 
 export function useAutoQueue() {
-  const { queue, queueIndex, currentSong, isAiRadioSession, aiRadioSessionId } = usePlayerStore();
+  const queue = usePlayerStore(state => state.queue);
+  const queueIndex = usePlayerStore(state => state.queueIndex);
+  const currentSong = usePlayerStore(state => state.currentSong);
+  const isAiRadioSession = usePlayerStore(state => state.isAiRadioSession);
+  const aiRadioSessionId = usePlayerStore(state => state.aiRadioSessionId);
   const aiRadioEnabled = useSettingsStore(state => state.aiRadioEnabled);
   const isFetchingRef = useRef(false);
   const lastSessionIdRef = useRef<string | null>(null);
@@ -65,7 +68,6 @@ export function useAutoQueue() {
 
           if (songs.length > 0) {
             state.appendToQueue(songs);
-            ensureNextPreloaded();
           }
         } catch (error) {
           console.error('[AI Radio] Failed to refill queue:', error);

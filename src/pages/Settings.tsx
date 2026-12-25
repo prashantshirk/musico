@@ -4,7 +4,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, LogOut, Trash2 } from 'lucide-react';
 import { useAuthStore } from '../store/authStore';
 import { useSettingsStore, type StreamingQuality } from '../store/settingsStore';
-import { clearApiCache, clearOfflineSongs, getCacheStats } from '../utils/storage';
+import { clearApiCache, getCacheStats } from '../utils/storage';
+import { cachedAudioCount, clearCachedAudio } from '../utils/audioCache';
+import {
+  allowBackground, applyWebUpdate, checkForUpdates, installApk, refreshNativeInfo, useUpdateStore,
+} from '../services/appUpdate';
 import { toast } from '../hooks/use-toast';
 import { Button } from '../components/ui/button';
 import { Switch } from '../components/ui/switch';
@@ -81,7 +85,7 @@ export default function Settings() {
   }>({ apiEntries: 0, offlineSongs: 0, usageBytes: null, quotaBytes: null });
 
   const refreshStats = () => {
-    getCacheStats().then(setStats);
+    Promise.all([getCacheStats(), cachedAudioCount()]).then(([cache, offlineSongs]) => setStats({ ...cache, offlineSongs }));
   };
 
   useEffect(() => {
@@ -100,9 +104,39 @@ export default function Settings() {
   };
 
   const handleClearOffline = async () => {
-    await clearOfflineSongs();
+    await clearCachedAudio();
     refreshStats();
-    toast({ title: 'Offline downloads cleared' });
+    toast({ title: 'Saved songs cleared' });
+  };
+
+  const { webReady, apkUrl, native } = useUpdateStore();
+  const [isUpdating, setIsUpdating] = useState(false);
+
+  useEffect(() => {
+    const refresh = () => { refreshNativeInfo().catch(() => {}); };
+    refresh();
+    window.addEventListener('focus', refresh);
+    return () => window.removeEventListener('focus', refresh);
+  }, []);
+
+  const handleUpdate = async () => {
+    setIsUpdating(true);
+    try {
+      if (apkUrl) {
+        toast({ title: 'Downloading update', description: 'Android will ask you to install it.' });
+        await installApk(apkUrl);
+      } else if (webReady) {
+        applyWebUpdate();
+      } else {
+        await checkForUpdates();
+        const found = useUpdateStore.getState();
+        if (!found.apkUrl && !found.webReady) toast({ title: 'No update ready', description: 'New versions download in the background.' });
+      }
+    } catch {
+      toast({ variant: 'destructive', title: 'Update failed', description: 'Check your connection and try again.' });
+    } finally {
+      setIsUpdating(false);
+    }
   };
 
   const handleLogout = () => {
@@ -255,12 +289,42 @@ export default function Settings() {
         </section>
 
         <section>
+          <SectionHeading title="App" />
+          <Row
+            label="Updates"
+            description={apkUrl ? 'A new Android app is available' : webReady ? 'A new version is ready' : 'Checked automatically'}
+            control={
+              <Button
+                variant={apkUrl || webReady ? 'default' : 'outline'}
+                size="sm"
+                disabled={isUpdating}
+                onClick={handleUpdate}
+                className="min-h-11 font-mono text-xs uppercase tracking-[0.1em]"
+              >
+                {apkUrl ? 'Install' : webReady ? 'Restart' : 'Check now'}
+              </Button>
+            }
+          />
+          {native && !native.batteryUnrestricted && (
+            <Row
+              label="Background playback"
+              description="Stop Android battery saving from closing Musico while music plays"
+              control={
+                <Button variant="outline" size="sm" onClick={() => { allowBackground().catch(() => {}); }} className="min-h-11 font-mono text-xs uppercase tracking-[0.1em]">
+                  Allow
+                </Button>
+              }
+            />
+          )}
+        </section>
+
+        <section>
           <SectionHeading title="Storage and cache" />
           <Row label="Local device cache" description="Stored in this browser">
             <dl className="mt-2 grid grid-cols-3 divide-x divide-rule border-y border-rule">
               {[
                 ['Metadata', String(stats.apiEntries)],
-                ['Offline', String(stats.offlineSongs)],
+                ['Songs', String(stats.offlineSongs)],
                 ['Used', formatBytes(stats.usageBytes)],
               ].map(([label, value]) => (
                 <div key={label} className="px-2 py-2.5 text-center first:pl-0 last:pr-0">
@@ -278,14 +342,14 @@ export default function Settings() {
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="outline" size="sm" disabled={stats.offlineSongs === 0} className="min-h-11 font-mono text-xs uppercase tracking-[0.1em]">
-                    Clear offline tracks
+                    Clear saved songs
                   </Button>
                 </AlertDialogTrigger>
                 <AlertDialogContent>
                   <AlertDialogHeader>
-                    <AlertDialogTitle>Clear offline tracks?</AlertDialogTitle>
+                    <AlertDialogTitle>Clear saved songs?</AlertDialogTitle>
                     <AlertDialogDescription>
-                      This removes all {stats.offlineSongs} downloaded songs from local browser storage.
+                      This removes {stats.offlineSongs} songs saved for faster playback. They download again when you play them.
                     </AlertDialogDescription>
                   </AlertDialogHeader>
                   <AlertDialogFooter>

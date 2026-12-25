@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { persist, createJSONStorage } from 'zustand/middleware';
+import { persist, createJSONStorage, type PersistStorage } from 'zustand/middleware';
+import { shallow } from 'zustand/shallow';
 import { Song } from '../types';
 
 type RepeatMode = 'none' | 'one' | 'all';
@@ -42,6 +43,24 @@ interface PlayerState {
   reorderQueue: (newQueue: Song[]) => void;
   startAiRadio: (song: Song) => void;
 }
+
+type SavedState = Omit<PlayerState, 'progress' | 'duration' | 'isPlaying' | 'isLoading' | 'isAiRadioSession' | 'aiRadioSessionId'>;
+
+const jsonStorage = createJSONStorage<SavedState>(() => localStorage)!;
+let lastSaved: SavedState | null = null;
+
+const changeOnlyStorage: PersistStorage<SavedState> = {
+  ...jsonStorage,
+  setItem: (name, value) => {
+    if (shallow(lastSaved, value.state)) return;
+    lastSaved = value.state;
+    try {
+      jsonStorage.setItem(name, value);
+    } catch (error) {
+      console.warn('[player] could not save queue', error);
+    }
+  },
+};
 
 const shuffleArray = (array: Song[]) => {
   const newArr = [...array];
@@ -270,7 +289,7 @@ export const usePlayerStore = create<PlayerState>()(
     }),
     {
       name: 'novatune-player-state',
-      storage: createJSONStorage(() => localStorage),
+      storage: changeOnlyStorage,
       partialize: (state) => {
         const { progress, duration, isPlaying, isLoading, isAiRadioSession, aiRadioSessionId, ...rest } = state;
         return rest;

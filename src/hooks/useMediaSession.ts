@@ -13,6 +13,8 @@ const ARTWORK_SIZES = [192, 512];
  * 4Hz; pushing all of those through setPositionState is wasted work. */
 const POSITION_PUSH_INTERVAL_MS = 1000;
 
+const NATIVE_DRIFT_SECONDS = 2;
+
 export function useMediaSession() {
   // Selector subscriptions — this hook lives in the app shell, so subscribing to
   // the whole store re-rendered every route on every progress tick.
@@ -29,19 +31,29 @@ export function useMediaSession() {
     const mediaControls = (window as any).Capacitor?.Plugins?.MediaControls;
     if (!mediaControls || !songId) return;
 
-    const artId = albumId || songId;
-    const coverUrl = new URL(coverArtUrl(artId, 512), window.location.origin).href;
-    const state = usePlayerStore.getState();
+    const coverUrl = new URL(coverArtUrl(albumId || songId, 512), window.location.origin).href;
+    let sentPosition = 0;
+    let sentAt = 0;
+    const push = (progress: number) => {
+      sentPosition = progress;
+      sentAt = Date.now();
+      mediaControls.updateState({
+        title: title || '',
+        artist: artist || '',
+        album: album || '',
+        coverUrl,
+        isPlaying,
+        durationMs: Number.isFinite(duration) && duration > 0 ? duration * 1000 : 0,
+        positionMs: Number.isFinite(progress) && progress > 0 ? progress * 1000 : 0,
+      }).catch(() => {});
+    };
 
-    mediaControls.updateState({
-      title: title || '',
-      artist: artist || '',
-      album: album || '',
-      coverUrl,
-      isPlaying,
-      durationMs: Number.isFinite(duration) && duration > 0 ? duration * 1000 : 0,
-      positionMs: Number.isFinite(state.progress) && state.progress > 0 ? state.progress * 1000 : 0,
-    }).catch(() => {});
+    push(usePlayerStore.getState().progress);
+    return usePlayerStore.subscribe((state) => {
+      if (state.currentSong?.id !== songId || state.isPlaying !== isPlaying) return;
+      const expected = sentPosition + (isPlaying ? (Date.now() - sentAt) / 1000 : 0);
+      if (Math.abs(state.progress - expected) > NATIVE_DRIFT_SECONDS) push(state.progress);
+    });
   }, [songId, title, artist, album, albumId, isPlaying, duration]);
 
   useEffect(() => {
@@ -84,8 +96,8 @@ export function useMediaSession() {
       })),
     });
 
-    navigator.mediaSession.setActionHandler('play', () => togglePlay());
-    navigator.mediaSession.setActionHandler('pause', () => togglePlay());
+    navigator.mediaSession.setActionHandler('play', () => { if (!usePlayerStore.getState().isPlaying) togglePlay(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (usePlayerStore.getState().isPlaying) togglePlay(); });
     navigator.mediaSession.setActionHandler('previoustrack', () => previous());
     navigator.mediaSession.setActionHandler('nexttrack', () => next());
     navigator.mediaSession.setActionHandler('seekto', (details) => {

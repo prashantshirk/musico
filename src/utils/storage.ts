@@ -23,52 +23,6 @@ const getDb = async () => {
   return _db;
 };
 
-// ── Offline Song Storage ────────────────────────────────────────────────────
-
-export async function downloadSong(songId: string, streamUrl: string): Promise<void> {
-  try {
-    const response = await fetch(streamUrl);
-    if (!response.ok) throw new Error('Network response was not ok');
-    const blob = await response.blob();
-    const db = await getDb();
-    await db.put(SONG_STORE, blob, songId);
-  } catch (error) {
-    console.error('Failed to download song:', error);
-    throw error;
-  }
-}
-
-export async function getOfflineSong(songId: string): Promise<string | null> {
-  try {
-    const db = await getDb();
-    const blob = await db.get(SONG_STORE, songId);
-    if (blob) return URL.createObjectURL(blob);
-    return null;
-  } catch (error) {
-    console.error('Failed to get offline song:', error);
-    return null;
-  }
-}
-
-export async function isOffline(songId: string): Promise<boolean> {
-  try {
-    const db = await getDb();
-    const blob = await db.get(SONG_STORE, songId);
-    return !!blob;
-  } catch {
-    return false;
-  }
-}
-
-export async function removeOfflineSong(songId: string): Promise<void> {
-  try {
-    const db = await getDb();
-    await db.delete(SONG_STORE, songId);
-  } catch (error) {
-    console.error('Failed to remove offline song:', error);
-  }
-}
-
 // ── API Response Cache (IDB) ────────────────────────────────────────────────
 // Provides cross-session persistence for React Query data.
 // Eviction strategy:
@@ -84,6 +38,7 @@ export async function removeOfflineSong(songId: string): Promise<void> {
 
 const API_CACHE_TTL_MS  = 24 * 60 * 60 * 1000; // 24 hours
 const QUOTA_EVICT_RATIO = 0.80; // trigger eviction above 80% usage
+const MAX_API_ENTRIES   = 600;
 const EVICT_FRACTION    = 0.20; // delete oldest 20% of entries
 
 // Throttle quota checks: run at most once every 20 writes OR once per minute.
@@ -134,6 +89,12 @@ async function maybeEvictBySize(): Promise<void> {
   // Reset counters before the async work so concurrent calls don't double-fire.
   _evictWriteCount = 0;
   _lastEvictCheckAt = now;
+
+  const db = await getDb();
+  if (await db.count(API_STORE) > MAX_API_ENTRIES) {
+    await evictLruEntries();
+    return;
+  }
 
   if (!('storage' in navigator && 'estimate' in navigator.storage)) return;
   try {
@@ -186,30 +147,18 @@ export async function clearApiCache(): Promise<void> {
   }
 }
 
-export async function clearOfflineSongs(): Promise<void> {
-  try {
-    const db = await getDb();
-    await db.clear(SONG_STORE);
-  } catch (e) {
-    console.warn('IDB offline-songs clear failed', e);
-  }
-}
-
 export async function getCacheStats(): Promise<{
   apiEntries: number;
-  offlineSongs: number;
   usageBytes: number | null;
   quotaBytes: number | null;
 }> {
   let apiEntries = 0;
-  let offlineSongs = 0;
   let usageBytes: number | null = null;
   let quotaBytes: number | null = null;
 
   try {
     const db = await getDb();
     apiEntries = await db.count(API_STORE);
-    offlineSongs = await db.count(SONG_STORE);
   } catch {
     // ignore IDB count errors
   }
@@ -224,6 +173,6 @@ export async function getCacheStats(): Promise<{
     }
   }
 
-  return { apiEntries, offlineSongs, usageBytes, quotaBytes };
+  return { apiEntries, usageBytes, quotaBytes };
 }
 

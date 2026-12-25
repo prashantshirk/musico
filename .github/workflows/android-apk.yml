@@ -9,9 +9,15 @@ on:
       - 'capacitor.config.ts'
       - '.github/workflows/android-apk.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build-apk:
     runs-on: ubuntu-latest
+    env:
+      APP_VERSION_CODE: ${{ github.run_number }}
+      ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
 
     steps:
       - name: Checkout repository
@@ -50,3 +56,20 @@ jobs:
           name: Musico-Android-APK
           path: android/app/build/outputs/apk/debug/app-debug.apk
           retention-days: 30
+
+      - name: Build signed release APK
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/main'
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/musico.jks
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$ANDROID_KEYSTORE_PATH"
+          ./gradlew assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/Musico.apk"
+
+      - name: Publish release for in-app updates
+        if: env.ANDROID_KEYSTORE_BASE64 != '' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "android-$APP_VERSION_CODE" "$RUNNER_TEMP/Musico.apk" --target "$GITHUB_SHA" --title "Musico Android $APP_VERSION_CODE" --notes "Android app build"

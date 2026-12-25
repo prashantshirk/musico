@@ -167,7 +167,7 @@ export default function NowPlaying() {
       onTouchMove={onTouchMove}
       onTouchEnd={onTouchEnd}
       onTouchCancel={onTouchCancel}
-      className="fixed inset-0 z-[60] flex h-[100svh] flex-col overflow-y-auto overflow-x-hidden bg-background animate-in slide-in-from-bottom-full duration-300"
+      className="fixed inset-0 z-[60] flex touch-none flex-col overflow-hidden overscroll-none bg-background animate-in slide-in-from-bottom-full duration-300"
     >
       <div
         aria-hidden
@@ -205,13 +205,27 @@ export default function NowPlaying() {
         </button>
       </header>
 
-      <div className="relative mx-auto grid w-full max-w-6xl flex-1 gap-8 px-4 pb-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:items-start lg:px-6">
+      <div className="relative mx-auto grid min-h-0 w-full max-w-6xl flex-1 grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] gap-8 px-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,0.9fr)] lg:px-6 lg:pb-6">
         <article
           aria-label="Current track"
-          className="mx-auto w-full max-w-md overflow-hidden rounded-lg border border-rule bg-card lg:max-w-none"
+          className="mx-auto flex min-h-0 w-full max-w-md flex-col sideways:max-w-none sideways:flex-row sideways:gap-6 lg:max-w-none"
         >
-          <div className="p-4 pb-0 lg:p-6 lg:pb-0">
-            <div className="flex items-center justify-between pb-3">
+          <div className="grid min-h-0 flex-1 place-items-center py-2 [container-type:size]">
+            <div className="aspect-square w-[min(100cqw,100cqh)]">
+              <CoverArt
+                id={artId || ''}
+                alt={currentSong.album || currentSong.title}
+                size={ART_SIZE}
+                className={cn(
+                  'h-full w-full rounded-[4px] transition-transform duration-500 ease-out',
+                  isPlaying ? 'scale-100' : 'scale-[0.97]',
+                )}
+              />
+            </div>
+          </div>
+
+          <div className="pb-safe shrink-0 sideways:flex sideways:min-w-0 sideways:flex-1 sideways:flex-col sideways:justify-center">
+            <div className="flex items-center justify-between pt-2 sideways:hidden">
               <Chip tone={isPlaying && !isLoading ? 'signal' : 'outline'}>
                 {isLoading ? 'Buffering' : isPlaying ? 'Playing' : 'Paused'}
               </Chip>
@@ -224,21 +238,9 @@ export default function NowPlaying() {
               </Link>
             </div>
 
-            <div className="mx-auto aspect-square w-full max-w-[min(100%,46vh)] lg:max-w-[min(100%,34vh)]">
-              <CoverArt
-                id={artId || ''}
-                alt={currentSong.album || currentSong.title}
-                size={ART_SIZE}
-                className={cn(
-                  'h-full w-full rounded-[4px] transition-transform duration-500 ease-out',
-                  isPlaying ? 'scale-100' : 'scale-[0.97]',
-                )}
-              />
-            </div>
-
-            <div className="flex items-start justify-between gap-2 pt-4">
+            <div className="flex items-start justify-between gap-2 pt-3">
               <div className="min-w-0 flex-1">
-                <h1 className="line-clamp-2 font-display text-[34px] font-semibold leading-[1.02] text-foreground lg:text-5xl">
+                <h1 className="line-clamp-2 font-display text-[30px] font-semibold leading-[1.05] text-foreground short:line-clamp-1 short:text-[26px] lg:text-5xl">
                   {currentSong.title}
                 </h1>
                 <Link
@@ -265,16 +267,8 @@ export default function NowPlaying() {
               </div>
             </div>
 
-            <Segments items={segments} className="mt-4" />
-          </div>
+            <Segments items={segments} className="mt-3 short:hidden" />
 
-          <div aria-hidden className="relative my-4 h-4">
-            <span className="absolute -left-2 top-0 h-4 w-4 rounded-full border border-rule bg-background" />
-            <span className="absolute -right-2 top-0 h-4 w-4 rounded-full border border-rule bg-background" />
-            <span className="absolute inset-x-4 top-1/2 border-t border-dashed border-rule" />
-          </div>
-
-          <div className="px-4 pb-4 lg:px-6 lg:pb-6">
             <div data-no-swipe>
               <ProgressBar onSeek={seek} />
             </div>
@@ -316,7 +310,7 @@ export default function NowPlaying() {
               </ToolButton>
             </div>
 
-            <div className="pb-safe mt-3 flex items-center justify-between border-t border-rule pt-2">
+            <div className="mt-2 flex items-center justify-between border-t border-rule py-1">
               <div data-no-swipe>
                 <VolumeSlider volume={isMuted ? 0 : volume} onVolumeChange={setVolume} />
               </div>
@@ -332,7 +326,7 @@ export default function NowPlaying() {
           </div>
         </article>
 
-        <section aria-label="Up next" className="hidden lg:block">
+        <section aria-label="Up next" className="hidden min-h-0 touch-pan-y overflow-y-auto lg:block">
           <div className="flex items-end justify-between border-b border-rule pb-2">
             <h2 className="font-display text-2xl font-semibold uppercase leading-none tracking-[0.02em] text-foreground">Next departures</h2>
             <Link href="/queue" className="board-label text-foreground hover:underline">Full queue</Link>

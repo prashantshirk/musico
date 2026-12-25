@@ -5,10 +5,14 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.media.AudioManager;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.IBinder;
 import android.os.PowerManager;
@@ -18,6 +22,7 @@ import android.support.v4.media.session.PlaybackStateCompat;
 
 import androidx.annotation.Nullable;
 import androidx.core.app.NotificationCompat;
+import androidx.core.content.ContextCompat;
 import androidx.media.app.NotificationCompat.MediaStyle;
 
 import java.io.InputStream;
@@ -37,6 +42,13 @@ public class MediaPlaybackService extends Service {
     public static final String ACTION_PREV = "me.prashantshirke.musico.ACTION_PREV";
 
     private static volatile boolean sIsPlaying = false;
+    private static MediaPlaybackService running;
+
+    static boolean updateRunning(Intent intent) {
+        if (running == null) return false;
+        running.applyUpdate(intent);
+        return true;
+    }
 
     public static boolean isServicePlaying() {
         return sIsPlaying;
@@ -44,13 +56,20 @@ public class MediaPlaybackService extends Service {
 
     private MediaSessionCompat mediaSession;
     private PowerManager.WakeLock wakeLock;
+    private WifiManager.WifiLock wifiLock;
+    private final BroadcastReceiver noisyReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            MediaControlsPlugin.emitAction("pause", 0);
+        }
+    };
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     private String currentTitle = "Musico";
     private String currentArtist = "";
     private String currentAlbum = "";
-    private String currentCoverUrl = "";
-    private Bitmap currentBitmap = null;
+    private volatile String currentCoverUrl = "";
+    private volatile Bitmap currentBitmap = null;
     private long currentDurationMs = 0;
     private long currentPositionMs = 0;
     private boolean isPlaying = false;
@@ -65,6 +84,15 @@ public class MediaPlaybackService extends Service {
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "Musico::PlaybackWakeLock");
             wakeLock.setReferenceCounted(false);
         }
+
+        WifiManager wifi = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        if (wifi != null) {
+            wifiLock = wifi.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "Musico::PlaybackWifiLock");
+            wifiLock.setReferenceCounted(false);
+        }
+
+        ContextCompat.registerReceiver(this, noisyReceiver,
+                new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY), ContextCompat.RECEIVER_NOT_EXPORTED);
 
         mediaSession = new MediaSessionCompat(this, "MusicoMediaSession");
         mediaSession.setCallback(new MediaSessionCompat.Callback() {
@@ -94,27 +122,33 @@ public class MediaPlaybackService extends Service {
             }
         });
         mediaSession.setActive(true);
+        running = this;
     }
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (intent == null) return START_STICKY;
-
-        String action = intent.getAction();
-        if (ACTION_PLAY.equals(action)) {
-            MediaControlsPlugin.emitAction("play", 0);
-            return START_STICKY;
-        } else if (ACTION_PAUSE.equals(action)) {
-            MediaControlsPlugin.emitAction("pause", 0);
-            return START_STICKY;
-        } else if (ACTION_NEXT.equals(action)) {
-            MediaControlsPlugin.emitAction("next", 0);
-            return START_STICKY;
-        } else if (ACTION_PREV.equals(action)) {
-            MediaControlsPlugin.emitAction("previous", 0);
-            return START_STICKY;
+        String action = intent == null ? null : intent.getAction();
+        if (ACTION_UPDATE.equals(action)) {
+            applyUpdate(intent);
+            return START_NOT_STICKY;
         }
 
+        updateSessionAndNotification();
+        if (ACTION_PLAY.equals(action)) MediaControlsPlugin.emitAction("play", 0);
+        else if (ACTION_PAUSE.equals(action)) MediaControlsPlugin.emitAction("pause", 0);
+        else if (ACTION_NEXT.equals(action)) MediaControlsPlugin.emitAction("next", 0);
+        else if (ACTION_PREV.equals(action)) MediaControlsPlugin.emitAction("previous", 0);
+        else stopSelf();
+        return START_NOT_STICKY;
+    }
+
+    @Override
+    public void onTaskRemoved(Intent rootIntent) {
+        stopSelf();
+        super.onTaskRemoved(rootIntent);
+    }
+
+    private void applyUpdate(Intent intent) {
         String title = intent.getStringExtra("title");
         String artist = intent.getStringExtra("artist");
         String album = intent.getStringExtra("album");
@@ -131,20 +165,25 @@ public class MediaPlaybackService extends Service {
         currentDurationMs = Math.max(0, durationMs);
         currentPositionMs = Math.max(0, positionMs);
 
-        if (isPlaying && wakeLock != null && !wakeLock.isHeld()) {
-            wakeLock.acquire(4 * 60 * 60 * 1000L);
-        } else if (!isPlaying && wakeLock != null && wakeLock.isHeld()) {
-            wakeLock.release();
+        if (isPlaying) {
+            if (wakeLock != null) wakeLock.acquire(4 * 60 * 60 * 1000L);
+            if (wifiLock != null) wifiLock.acquire();
+        } else {
+            releaseLocks();
         }
 
-        updateSessionAndNotification();
-
-        if (coverUrl != null && !coverUrl.isEmpty() && !coverUrl.equals(currentCoverUrl)) {
+        boolean artworkChanged = coverUrl != null && !coverUrl.isEmpty() && !coverUrl.equals(currentCoverUrl);
+        if (artworkChanged) {
             currentCoverUrl = coverUrl;
-            loadArtworkAsync(coverUrl);
+            currentBitmap = null;
         }
+        updateSessionAndNotification();
+        if (artworkChanged) loadArtworkAsync(coverUrl);
+    }
 
-        return START_STICKY;
+    private void releaseLocks() {
+        if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
+        if (wifiLock != null && wifiLock.isHeld()) wifiLock.release();
     }
 
     private void loadArtworkAsync(String urlStr) {
@@ -159,8 +198,11 @@ public class MediaPlaybackService extends Service {
                 try (InputStream input = conn.getInputStream()) {
                     Bitmap bmp = BitmapFactory.decodeStream(input);
                     if (bmp != null && urlStr.equals(currentCoverUrl)) {
-                        currentBitmap = bmp;
-                        updateSessionAndNotification();
+                        ContextCompat.getMainExecutor(this).execute(() -> {
+                            if (running != this || !urlStr.equals(currentCoverUrl)) return;
+                            currentBitmap = bmp;
+                            updateSessionAndNotification();
+                        });
                     }
                 }
             } catch (Exception ignored) {
@@ -259,9 +301,9 @@ public class MediaPlaybackService extends Service {
     @Override
     public void onDestroy() {
         sIsPlaying = false;
-        if (wakeLock != null && wakeLock.isHeld()) {
-            wakeLock.release();
-        }
+        running = null;
+        releaseLocks();
+        unregisterReceiver(noisyReceiver);
         if (mediaSession != null) {
             mediaSession.setActive(false);
             mediaSession.release();

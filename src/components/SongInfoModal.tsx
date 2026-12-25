@@ -39,6 +39,7 @@ export function SongInfoModal({ open, onOpenChange }: SongInfoModalProps) {
     {
       heading: 'File',
       rows: [
+        ['Format', currentSong.suffix?.toUpperCase() || null],
         ['Bitrate', currentSong.bitRate ? `${currentSong.bitRate} kbps` : null],
         ['Size', currentSong.size ? `${(currentSong.size / 1048576).toFixed(2)} MB` : null],
       ],
