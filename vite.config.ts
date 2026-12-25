@@ -31,8 +31,10 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['/sw-takeover.js'],
         // Don't precache everything — let runtime caching handle API/images
         globPatterns: ['**/*.{js,css,html,ico,svg,woff2}'],
+        globIgnores: ['sw-takeover.js'],
         runtimeCaching: [
           // ── Cover Art: CacheFirst ──────────────────────────────────────────
           // Once an image is cached, serve it instantly without touching network.
