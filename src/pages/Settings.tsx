@@ -128,9 +128,13 @@ export default function Settings() {
       } else if (webReady) {
         applyWebUpdate();
       } else {
-        await checkForUpdates();
+        const { downloading } = await checkForUpdates();
         const found = useUpdateStore.getState();
-        if (!found.apkUrl && !found.webReady) toast({ title: 'No update ready', description: 'New versions download in the background.' });
+        if (!found.apkUrl && !found.webReady) {
+          toast(downloading
+            ? { title: 'Downloading update', description: 'Restart appears here when it is ready.' }
+            : { title: 'Musico is up to date' });
+        }
       }
     } catch {
       toast({ variant: 'destructive', title: 'Update failed', description: 'Check your connection and try again.' });

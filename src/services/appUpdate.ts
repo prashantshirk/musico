@@ -78,6 +78,7 @@ async function checkApk() {
 export async function checkForUpdates() {
   lastCheckAt = Date.now();
   await Promise.all([registration?.update(), checkApk()]);
+  return { downloading: Boolean(registration?.installing) };
 }
 
 export async function installApk(url: string) {
